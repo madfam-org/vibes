@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "product": "vibes",
+  "service": "vibes",
+  "owner": "madfam-org/vibes",
+  "coverage": "partial",
+  "source_revision": "8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee",
+  "observed_at": "2026-12-28T23:46:53+00:00",
+  "capabilities": [
+    {
+      "id": "sound-graphs",
+      "label": "Grafos de vibración",
+      "job": "Inspeccionar los nodos de cada grafo y descargar su definición en JSON.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L131-L163",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/",
+          "action": "read",
+          "access": "public",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L131-L163",
+          "first_action": "Elige un modelo y selecciona un nodo para ver qué hace."
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/complexes",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L132-L148"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/nodes",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L116-L118"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "frequency-response",
+      "label": "Respuesta en frecuencia",
+      "job": "Calcular los modos de vibración y su decaimiento a partir de una frecuencia o de la posición de un dedo en una cuerda virtual.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L67-L92",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/",
+          "action": "read",
+          "access": "public",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L67-L92",
+          "first_action": "Prueba una frecuencia en hercios o elige una cuerda y un traste."
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/response",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L63-L71"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "instrument-bank",
+      "label": "Banco de sonidos para Nuit.one",
+      "job": "Generar las respuestas de un instrumento y descargar el banco en JSON para usarlo en Nuit.one. El cálculo requiere un gemelo compatible.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L249-L250",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/",
+          "action": "read",
+          "access": "public",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L249-L250",
+          "first_action": "Elige una posición en el instrumento, ajusta la afinación y exporta el banco."
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/bank",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L121-L130"
+        }
+      ],
+      "offers": []
+    }
+  ]
+}
