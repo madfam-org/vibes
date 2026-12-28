@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vibes
+resources:
+  - deployment.yaml
+  - service.yaml
+# Build & Deploy must commit the first signed digest before onboarding.
+images:
+  - name: ghcr.io/madfam-org/vibes/vibes

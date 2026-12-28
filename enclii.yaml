@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+apiVersion: enclii.dev/v1
+kind: Project
+metadata:
+  name: vibes
+spec:
+  promotion:
+    pattern: manual
+    min_soak_minutes: 15
+    require_smoke_pass: true
+---
+apiVersion: enclii.dev/v1
+kind: Service
+metadata:
+  name: vibes
+  project: vibes
+  description: Vibration lab and same-origin frequency API
+spec:
+  domains:
+    - name: vibes.madfam.io
+      environment: production
+      port: 80
+      tlsEnabled: true
+  status:
+    enabled: false
+  build:
+    type: dockerfile
+    dockerfile: Dockerfile
+    context: .
+    source:
+      git:
+        repository: https://github.com/madfam-org/vibes
+        branch: main
+        autoDeploy: false
+  runtime:
+    port: 8080
+    replicas: 1
+    resources:
+      requests: { cpu: 100m, memory: 96Mi }
+      limits: { cpu: 1000m, memory: 256Mi }
+    healthCheck: /health
+    healthCheckTimeoutSeconds: 3
+  network:
+    services:
+      - name: vibes
+        label: app
+        port: 8080
+        ingress: [cloudflare-tunnel]
+        egress: []

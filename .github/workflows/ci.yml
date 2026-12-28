@@ -1,0 +1,36 @@
+name: Vibes checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  lab:
+    name: Read-only lab and public sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: vendor/spec/src
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: 'true'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - name: Install image dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify public inputs and match the Python reference bank
+        run: |
+          python stage.py
+          python -m graph_census.cli projects --list --gate projects/graph-waiting.json
+          python -m unittest -v
+          node --check web/app.js
+      - name: Check production WSGI entry point
+        run: |
+          VIBES_REVISION="$GITHUB_SHA" gunicorn --check-config 'server:create_app("projects","vendor/twins/fretted-neck-assembly/classical-650")'

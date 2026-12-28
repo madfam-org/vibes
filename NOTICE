@@ -1,0 +1,9 @@
+Vibes
+Copyright (c) 2026 Innovaciones MADFAM S.A.S. de C.V.
+
+Vibes software is licensed under AGPL-3.0-only. See LICENSE.
+Documentation is licensed under MIT. See notices/MIT-docs.txt.
+The sound commons at projects/ is a separate MIT-licensed work.
+The guitar twin retains its CERN-OHL-W-2.0 notice and licence in vendor/twins/.
+The shared specification is Apache-2.0. The Amarante and Figtree fonts
+are provided under the SIL Open Font License 1.1 in notices/.

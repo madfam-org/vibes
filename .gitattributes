@@ -1,0 +1,2 @@
+# Preserve unmodified upstream licence texts.
+notices/*-OFL.txt -whitespace

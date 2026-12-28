@@ -1,0 +1,6 @@
+[submodule "projects"]
+	path = projects
+	url = https://github.com/madfam-org/sound-hyperobjects.git
+[submodule "vendor/spec"]
+	path = vendor/spec
+	url = https://github.com/madfam-org/hyperobjects-spec.git

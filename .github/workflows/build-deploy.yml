@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Build & Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      # An explicit service also builds the first commit, which has no diff base.
+      services:
+        description: Service to publish
+        required: true
+        type: choice
+        options: [vibes]
+        default: vibes
+
+permissions: {}
+
+concurrency:
+  group: vibes-production-kustomization
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && inputs.services == 'vibes'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build-publish:
+    needs: preflight
+    uses: madfam-org/enclii/.github/workflows/build-publish.yml@44f96b6132c975611091836c6881e69f9cdcaa6f # enclii#1151
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    with:
+      image_prefix: ghcr.io/madfam-org/vibes
+      kustomization_path: infra/k8s/production
+      checkout_submodules: 'true'
+      services: |
+        [
+          {
+            "name": "vibes",
+            "dockerfile": "Dockerfile",
+            "paths": "projects Dockerfile server.py stage.py web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
+            "build_args": "VIBES_REVISION=${{ github.sha }}"
+          }
+        ]
+    secrets:
+      ENCLII_CALLBACK_TOKEN: ${{ secrets.ENCLII_CALLBACK_TOKEN }}

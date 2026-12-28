@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Inspect how a vibration changes with string length, contact point and frequency. Export a simulated instrument bank for Nuit One.">
+  <title>Vibes · Vibration lab</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <div class="logo">
+      <svg width="46" height="42" viewBox="0 0 48 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" stroke="currentColor">
+        <path d="M3 22h6l6-12 7 24 9-28 6 16h8"/>
+        <circle cx="31" cy="6" r="4" fill="#EEBC15"/><circle cx="22" cy="34" r="4" fill="#DCEFD9"/>
+      </svg>Vibes
+    </div>
+    <a href="https://madfam.io">MADFAM</a>
+    <a href="/api/v1/complexes">API</a>
+  </div></header>
+  <main class="wrap">
+    <div class="headline">
+      <h1>Vibration lab</h1>
+      <p>Simulated response · No physical measurements</p>
+    </div>
+    <p id="status" role="status">Loading sound complexes…</p>
+    <div class="lab" hidden>
+      <aside>
+        <label>Sound complex<select id="source"></select></label>
+        <label>Input<select id="input">
+          <option value="twin">Fretted neck · 650 mm</option>
+          <option value="free">Independent frequency</option>
+        </select></label>
+        <div id="twin">
+          <div class="pair">
+            <label>String<select id="string"></select></label>
+            <label>Fret<select id="fret"></select></label>
+          </div>
+          <label for="reference">Reference frequency</label>
+          <div class="value"><input id="reference" type="number" min="400" max="480" value="440" step="0.1" required>Hz</div>
+          <input id="tuning" type="range" min="400" max="480" step="0.1" value="440" aria-label="Adjust reference frequency in hertz">
+          <div class="ends"><span>400 Hz</span><span>480 Hz</span></div>
+          <p id="span"></p>
+        </div>
+        <div id="free" hidden>
+          <label for="frequency">Driving frequency</label>
+          <div class="value"><input id="frequency" type="number" min="1" max="20000" step="any" value="220" required>Hz</div>
+          <div id="lengthField">
+            <label for="length">Vibrating length</label>
+            <div class="value"><input type="number" id="length" min="0.01" max="10000" step="any" value="650" required>mm</div>
+          </div>
+        </div>
+        <button type="button" id="export" disabled>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 2V13 M5 8L10 13L15 8 M2 13V18H18V13"/></svg>
+          <span>Export for Nuit.one</span>
+        </button>
+        <p id="help"></p>
+        <button type="button" id="reset">Reset inputs</button>
+      </aside>
+      <section aria-label="Results">
+        <div class="graph-title">
+          <h2>Signal graph</h2>
+          <button id="graph-source" type="button">Save graph</button>
+        </div>
+        <div class="graph-area">
+          <div id="graph" role="group" aria-label="Inspect a node"><svg id="links" aria-hidden="true"></svg></div>
+          <div id="trace" aria-live="polite"></div>
+        </div>
+        <div class="plots">
+          <figure>
+            <figcaption>Waveform <span id="hz"></span></figcaption>
+            <svg id="wave" viewBox="0 0 450 135" preserveAspectRatio="none" role="img" aria-label="Simulated waveform">
+              <path d="M0 67.5H450 M112.5 0V135 M225 0V135 M337.5 0V135" stroke="#c5bdce"/>
+              <polyline fill="none" stroke="#58326f" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="ends"><span>0 ms</span><span id="duration"></span></div>
+          </figure>
+          <figure>
+            <figcaption>Spectrum <span id="count"></span></figcaption>
+            <div id="spectrum" aria-label="Gain by frequency"></div>
+            <div class="ends"><span>0 Hz</span><span id="upper"></span></div>
+          </figure>
+        </div>
+        <details>
+          <summary>Mode values and source</summary>
+          <p id="basis"></p>
+          <table><thead><tr><th>Frequency (Hz)</th><th>Gain</th><th>60 dB decay (s)</th></tr></thead><tbody></tbody></table>
+        </details>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to inspect the graph or use the JSON API.</noscript>
+  </main>
+  <footer class="wrap">
+    <a href="https://github.com/madfam-org/vibes">Source code</a>
+    <a href="https://github.com/madfam-org/sound-hyperobjects">Sound commons</a>
+    <a href="https://github.com/madfam-org/vibes/blob/main/vendor/README.md">Guitar twin</a>
+    <a href="https://nuit.one">Nuit One</a>
+  </footer>
+</body></html>
