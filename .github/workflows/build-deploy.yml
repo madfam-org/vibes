@@ -27,7 +27,7 @@ jobs:
 
   build-publish:
     needs: preflight
-    uses: madfam-org/enclii/.github/workflows/build-publish.yml@44f96b6132c975611091836c6881e69f9cdcaa6f # enclii#1151
+    uses: madfam-org/enclii/.github/workflows/build-publish.yml@0eb116c23b166d28f46cfdc39258ae52c66cc921 # enclii#1151
     permissions:
       contents: write
       packages: write
