@@ -1,32 +1,102 @@
 # Vibes
 
+<!-- impeccable:product-schema 1 -->
+
 ## Platform
 
-Web. [Vibes](https://vibes.madfam.io/) introduces the sound commons. The
-[vibration lab](https://vibes-lab.madfam.io/) is the workspace for simulation
-and export. Its read-only API shares the lab origin.
+web
 
-## Users and task
+## Users
 
-Visitors use the landing page to understand what a sound graph does and open
-the lab. Visitors browse instruments, nature, human voices and animals. They
-can preview one simulated signal and follow it to the original graph.
-Makers inspect a sound complex on an instrument twin, trace its graph
-and vary the reference frequency. They can also inspect a free excitation in
-hertz without an instrument. The handoff to a musician is a sound bank.
-[Nuit One](https://nuit.one/) owns musical playback, practice and the audio clock.
+Discovery and analysis carry equal weight.
 
-## Stack
+- Visitors start with a sound they recognize or want to discover. They browse
+  instruments, nature, human voices and animals, compare short previews and
+  follow any sound to the graph that produced it.
+- Makers can start with a specific model. They trace its nodes, change a
+  frequency or vibrating length and inspect which parts of the sound change.
 
-One Enclii service serves `web/landing.html` and `web/index.html` by hostname.
-Python reads the shared graph pack and instrument twin. The lab draws values
-and connections from the API response. No upload, microphone, cookies or
-third-party requests are required.
+## Product Purpose
 
-## Constraints
+Vibes lets people explore what gives a sound its character. Visitors should
+be able to trace a sound to its source and explain a difference they hear or
+see. Makers should be able to reproduce a response and reuse the graph, the
+result or a compatible instrument bank.
 
-A simulation must remain visibly distinct from a measurement. Use MADFAM's
-visual system on both pages. Design for keyboard, touch and a narrow screen.
-Keep an equivalent numeric reading alongside the lab diagram.
+## Positioning
+
+A sound hyperobject is a versioned model of a vibration. Its native node
+graph describes how an excitation produces a spectrum and how the sound
+decays. The [sound commons](https://github.com/madfam-org/sound-hyperobjects)
+supplies the graphs. The [shared specification](https://github.com/madfam-org/hyperobjects-spec)
+lets Vibes evaluate them independently or pair a compatible graph with named
+targets on a [geometry twin](vendor/README.md) from `solid-hyperobjects`.
+
+**Vibes** lets people vary frequencies and check a vibration model with a
+short preview on request. **[Nuit One](https://nuit.one/)** handles musical
+playback, timing, performance and practice. A musician can open a tuned
+instrument bank from Vibes in Nuit One's local guitar preview.
+
+## Operating Context
+
+One Enclii service serves two hosts.
+[vibes.madfam.io](https://vibes.madfam.io/) introduces the commons.
+[vibes-lab.madfam.io](https://vibes-lab.madfam.io/) hosts the lab and its
+same-origin, read-only Python API. Additional services follow the
+[`vibes-<service>.madfam.io` convention](ECOSYSTEM.md).
+
+Search by English or Spanish name, creator or tag. Filter by family or
+source. Open a study directly or return to the filtered collection to
+compare another. Drive a graph in hertz, or choose a string, fret and
+reference tuning on the guitar twin. The lab works without an upload,
+microphone, cookies or third-party requests.
+
+## Capabilities and Constraints
+
+| Action | What travels with the download |
+| --- | --- |
+| Save graph | The reusable node definition, MIT notice and any source provenance. Tuning and fret choices stay external. |
+| Save response | One simulated result at the chosen inputs, with source credit where applicable. Independent frequency probes stay out of instrument banks. |
+| Export for Nuit.one | An `instrument.sound.v1` bank covering every compatible graph and every playable position on the configured twin at the chosen tuning. |
+
+Recording-based studies estimate spectral peaks and decay from an excerpt.
+Their reference is the lowest retained peak, which may differ from the
+physical fundamental. The browser synthesizes one preview at a time. The
+plots and mode table show the base response before preview noise, pulses
+or pitch sweeps. Vibes serves no original recordings.
+
+## Brand Commitments
+
+Use MADFAM's Garden Block identity across Vibes. Pair a familiar sound
+name with the physical quantity a person can change.
+
+## Evidence on Hand
+
+- The [expanded collection](https://github.com/madfam-org/sound-hyperobjects/tree/db053e2041a87e75e8d479b9998bdcb2741a862b)
+  contains 1,159 graphs. There are 32 hand-authored studies, 500 derived
+  from VSCO 2 CE and 627 from Freesound via FSD50K. Each source recording
+  is CC0. FSD50K curation retains [separate CC BY 4.0 credit](NOTICE).
+- Compare the [three vowels](https://vibes-lab.madfam.io/?q=vowel) at 154 Hz
+  to hear how changing the balance of harmonics changes the sound.
+- In [Finger pluck](https://vibes-lab.madfam.io/#finger-pluck), choose
+  **Independent frequency**. At 220 Hz, change the length from 650 to 224 mm.
+  The pluck now falls at the midpoint and the even harmonics disappear.
+  Switch back to the guitar twin to export the classical-650 bank. It covers
+  Finger pluck and Bridge pluck at 120 positions each.
+
+## Product Principles
+
+1. Keep a direct path from every preview to its graph and back to discovery.
+2. Make each change traceable from an input through a node to a numeric result.
+3. Label simulations and estimates honestly. Preserve the source, method and
+   separate licences of recordings, datasets, graphs and geometry.
+4. Pair sound and geometry only when their roles match. Leave the musical
+   clock and performance controls to Nuit.one.
+
+## Accessibility & Inclusion
+
+Support keyboard and touch on narrow and wide screens. Listening is optional.
+Keep frequency, gain and decay available as numbers alongside the plots so
+people can compare studies without relying on sound or color.
 
 Boundary — [public ecosystem contracts](https://github.com/madfam-org/solarpunk-foundry). No production state.
