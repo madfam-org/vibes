@@ -53,6 +53,7 @@ button{border:0;min-height:44px;background:none;text-decoration:underline;paddin
 .node span{display:block;font-size:14px;font-weight:500;margin-top:6px}
 .node[data-type=resonate],.node[data-type=envelope]{background:var(--lilac)}
 .node[aria-pressed=true]{background:var(--gold);outline:1px solid var(--ink);outline-offset:3px}
+.node:focus-visible{outline:3px solid #1f63ad;outline-offset:3px}
 .node:hover{border-color:var(--purple);text-decoration:underline}
 #trace{padding:15px 20px;min-height:76px;background:white;border-top:2px solid;line-height:1.45}
 .plots{gap:5%;margin-top:28px}

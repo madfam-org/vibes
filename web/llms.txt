@@ -1,9 +1,13 @@
 # Vibes
 
-A vibration and frequency lab for simulated responses on named instrument targets.
+[Vibes](https://vibes.madfam.io/) introduces the sound commons. Use the
+[vibration lab](https://vibes-lab.madfam.io/) to inspect a simulated response
+for an instrument part or an independent frequency. The lab hosts the
+read-only API. Browse the four sound families, preview a short simulated signal
+or select a study to inspect its graph. No recordings are included.
 
-- [Native graph catalogue](/api/v1/complexes)
-- [Typed node vocabulary](/api/v1/nodes)
+- [Native graph catalogue](https://vibes-lab.madfam.io/api/v1/complexes)
+- [Typed node vocabulary](https://vibes-lab.madfam.io/api/v1/nodes)
 - [Vibes source and API documentation](https://github.com/madfam-org/vibes)
 - [Sound commons](https://github.com/madfam-org/sound-hyperobjects)
 - [Musical practice](https://nuit.one)

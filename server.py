@@ -24,6 +24,10 @@ STATIC = {
     "/robots.txt": "text/plain; charset=utf-8",
     "/llms.txt": "text/plain; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
+    "/preview.js": "text/javascript; charset=utf-8",
+    "/collection.js": "text/javascript; charset=utf-8",
+    "/landing.css": "text/css; charset=utf-8",
+    "/collection.css": "text/css; charset=utf-8",
     "/style.css": "text/css; charset=utf-8",
 }
 JSON = "application/json"
@@ -60,9 +64,9 @@ def _number(params: dict, name: str) -> float:
     raise BadQuery(f"Supply a finite number for {name}.")
 
 
-def _inspect(root: Path, raw: str) -> dict:
+def _inspect(sources: list[dict], raw: str) -> dict:
     params = _query(raw, "complex", "frequency_hz", "length_mm")
-    source = next((s for s in catalog(root) if s["slug"] == params.get("complex")), None)
+    source = next((s for s in sources if s["slug"] == params.get("complex")), None)
     if source is None:
         raise BadQuery("Choose a complex from /api/v1/complexes.")
     hz = _number(params, "frequency_hz")
@@ -84,6 +88,10 @@ def create_app(root: Path, pack: Path | None = None):
     @lru_cache(maxsize=8 if released else 0)
     def instrument(reference_hz=440):
         return build_bank(root, pack, reference_hz=reference_hz)
+
+    @lru_cache(maxsize=1 if released else 0)
+    def sources():
+        return catalog(root)
 
     def app(environ, start_response):
         method = environ.get("REQUEST_METHOD")
@@ -112,12 +120,24 @@ def create_app(root: Path, pack: Path | None = None):
             return send(405, {"error": "Use GET or HEAD."}, extra=[("Allow", "GET, HEAD")])
         if path == "/health":
             return send(200, {"status": "ok", **({"revision": revision} if released else {})})
+        # Both public names terminate at this service. Probes use the workload IP.
+        host = environ.get("HTTP_HOST", "").partition(":")[0].lower().rstrip(".")
+        landing = host in ("vibes.madfam.io", "localhost")
+        lab = host in ("vibes-lab.madfam.io", "127.0.0.1")
+        if path != "/ready":
+            if not (landing or lab):
+                return send(421, {"error": "Unknown Vibes host."})
+            if landing and (path.startswith("/api/") or path in (
+                    "/app.js", "/preview.js", "/collection.js", "/collection.css")):
+                return send(404, {"error": "Use the lab at https://vibes-lab.madfam.io/"})
+            if lab and path == "/landing.css":
+                return send(404, {"error": "Not found."})
         try:
             if path == "/api/v1/nodes":
                 _query(raw)
                 return send(200, export_catalogue(SOUND_PACK))
             if path == "/api/v1/response":
-                return send(200, _inspect(root, raw))
+                return send(200, _inspect(sources(), raw))
             if path == "/api/v1/bank":
                 params = _query(raw, "reference_hz")
                 hz = _number(params, "reference_hz") if params else 440
@@ -134,7 +154,7 @@ def create_app(root: Path, pack: Path | None = None):
                 bank = instrument() if pack is not None else None
                 if path == "/ready":
                     if bank is None:
-                        catalog(root)
+                        sources()
                     return send(200, {"status": "ready"})
                 positions = {}
                 if bank is not None:
@@ -143,7 +163,7 @@ def create_app(root: Path, pack: Path | None = None):
                         for voice in item["voices"]:
                             key = canonical_json(voice["target"])
                             positions[key] = {k: voice[k] for k in fields if k in voice}
-                return send(200, {"complexes": catalog(root), "nodes": "/api/v1/nodes",
+                return send(200, {"complexes": sources(), "nodes": "/api/v1/nodes",
                                   "geometry": bank["geometry"] if bank else None,
                                   "targets": list(positions.values())})
         except BadQuery as exc:
@@ -157,7 +177,7 @@ def create_app(root: Path, pack: Path | None = None):
         if re.fullmatch(r"/[a-zA-Z0-9][a-zA-Z0-9_.-]*\.woff2", path):
             mime = "font/woff2"
         if mime:
-            file = WEB / path[1:]
+            file = WEB / ("landing.html" if landing and path == "/index.html" else path[1:])
             try:
                 if not WEB.is_symlink() and not file.is_symlink() and file.is_file():
                     return send(200, file.read_bytes(), mime)

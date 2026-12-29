@@ -1,11 +1,18 @@
 # Vibes Full LLM Context
 
-Generated: 2026-12-28
+## Pages and API
 
-## Purpose
+The Enclii service `vibes` serves both pages by hostname.
 
-This file gives LLM agents a stable, tool-agnostic map for working in this
-repository without depending on vendor-specific instruction files.
+- [Vibes](https://vibes.madfam.io/) is the landing page in `web/landing.html`.
+  Preview it at [localhost:8080](http://localhost:8080/).
+- [Vibration lab](https://vibes-lab.madfam.io/) serves `web/index.html` and its
+  read-only API under `/api/v1/`. Use [127.0.0.1:8080](http://127.0.0.1:8080/)
+  for the local lab and API.
+
+Use flat hosts of the form `vibes-<service>.madfam.io` for additional services.
+The lab simulates vibration, inspects sound graphs and exports JSON. Take the
+instrument bank to [Nuit One](https://nuit.one/) for playback and practice.
 
 ## Canonical instruction order
 

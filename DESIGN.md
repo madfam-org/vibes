@@ -1,8 +1,10 @@
 # Vibes design
 
-Use MADFAM's Garden Block system for a working vibration lab. A maker should
-be able to connect a change in physical length to a change in the spectrum
-and identify the node that caused it.
+Use MADFAM's Garden Block system across both pages. The landing page at
+[vibes.madfam.io](https://vibes.madfam.io/) introduces simulated vibration and
+gives visitors a clear link to the [lab](https://vibes-lab.madfam.io/).
+In the lab, a maker should be able to connect a change in physical length
+to a change in the spectrum and identify the node that caused it.
 
 ## Type and material
 
@@ -20,7 +22,11 @@ WOFF2 files carry the [Amarante](notices/amarante-OFL.txt) and
 | Lilac `#e9def1` | Output node |
 | Forest `#1b5322` | Spectrum bars and range control |
 
-## Interaction
+## Lab interaction
+
+The lab opens on a searchable list. Visitors can filter by family, order the
+results by name, frequency or mode count and preview a single simulated sound.
+Opening a name shows its graph. Keep the filter and search when they return.
 
 Show the simulation status beside the title. Keep the controls left of the
 signal graph, then move them above it at 960 px. At 620 px and below, follow
@@ -30,6 +36,7 @@ focus and a pressed state. Provide the numeric mode table alongside the plots.
 
 Disable export while recomputing or on an invalid entry. Preserve the user's
 inputs so they can make a correction. Use a bank for the guitar and a single
-response for free input. Listening controls belong to Nuit One.
+response for free input. Vibes previews one short simulation at a time, only
+on request. Musical playback, practice and transport controls belong to Nuit One.
 
 Boundary — [public ecosystem contracts](https://github.com/madfam-org/solarpunk-foundry).

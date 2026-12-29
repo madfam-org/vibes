@@ -13,7 +13,9 @@ def check():
     for path in (PACK / "NOTICE.md", PACK.parents[1] / "CERN-OHL-W-2.0.txt",
                  ROOT / "vendor/spec/LICENSE", ROOT / "NOTICE", ROOT / "LICENSE",
                  ROOT / "notices/amarante-OFL.txt", ROOT / "notices/figtree-OFL.txt",
-                 ROOT / "web/index.html", ROOT / "web/style.css", ROOT / "web/app.js"):
+                 ROOT / "web/index.html", ROOT / "web/style.css", ROOT / "web/app.js",
+                 ROOT / "web/landing.html", ROOT / "web/landing.css", ROOT / "web/preview.js",
+                 ROOT / "web/collection.js", ROOT / "web/collection.css"):
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"missing release file {path.name}")
     notice = (COMMONS / "LICENSE").read_text().strip()
