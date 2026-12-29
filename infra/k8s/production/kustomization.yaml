@@ -7,6 +7,6 @@ resources:
 - service.yaml
 # Build & Deploy must commit the first signed digest before onboarding.
 images:
-- digest: sha256:255600686385bf29dc7f106cb6828e01a2c05e1d8e4cb371b2d3a731121485a8
+- digest: sha256:0c8f47b8eca32745943ade3f10aa3dab07f6ca2357a086027fdbe29e47001c81
   name: ghcr.io/madfam-org/vibes/vibes
   newName: ghcr.io/madfam-org/vibes/vibes
