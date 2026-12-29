@@ -1,6 +1,8 @@
 # Vibes
 
-Compact LLM context index for this repository.
+Vibes has two hosts on one Enclii service. The [landing page](https://vibes.madfam.io/)
+introduces the sound commons. The [lab](https://vibes-lab.madfam.io/) hosts
+the read-only API. Musical playback belongs to [Nuit One](https://nuit.one/).
 
 ## Read first
 

@@ -1,9 +1,31 @@
 # Vibes
 
-Inspect the vibration of an instrument part or drive a sound graph directly in hertz.
-The lab runs at [vibes.madfam.io](https://vibes.madfam.io). Additional services follow
-`vibes-<service>.madfam.io` as individual flat hosts. The lab and API share one
-origin. Music and playback belong to Nuit One at `nuit.one`.
+[Vibes](https://vibes.madfam.io/) introduces the sound commons. Open the
+[vibration lab](https://vibes-lab.madfam.io/) to inspect a simulated instrument
+part or drive a sound graph directly in hertz. The lab shares its origin with
+the read-only API. Take a sound bank to [Nuit One](https://nuit.one/) for
+musical playback and practice.
+
+## Find and preview a sound
+
+Choose [instruments](https://vibes-lab.madfam.io/?family=instruments),
+[nature](https://vibes-lab.madfam.io/?family=nature),
+[human voices](https://vibes-lab.madfam.io/?family=voices) or
+[animals](https://vibes-lab.madfam.io/?family=animals). Search by an English or
+Spanish name or by tag. Try “water” or “vowel”. Sort by frequency to compare
+the three vowels at 154 Hz. Open a name to see its graph, change its inputs
+or download the source with its MIT notice.
+
+**Preview** plays one short synthesized response. No samples, recordings,
+personal voices or microphone are involved. The list shows relative mode
+weights before applying a pluck. Its two guitar previews use 220 Hz and
+650 mm. Opening a guitar graph selects the configured twin when available.
+Other studies use their own starting frequency or 220 Hz for the tine.
+
+The lab draws the base response from the API. For studies with a
+`graph.meta.study` entry, the browser also applies its pitch sweep, pulse and
+filtered noise to the preview only. The base response, graph and instrument
+bank remain separate downloads. Free probes never enter a twin bank.
 
 ## Run locally
 
@@ -19,16 +41,23 @@ python3 -m venv .venv
 ./start-local.command
 ```
 
-Open [the local lab](http://127.0.0.1:8080/). The development server binds
-to loopback. Override `PYTHON`, `COMMONS_DIR`, `TWIN_DIR` or `PORT` to change
-the local launch settings. The guitar controls use the classical-650 twin.
+One process serves both pages. The hostname selects the page at `/`.
+
+| Page | Local preview | Public host | Source |
+| --- | --- | --- | --- |
+| Lab and API | [127.0.0.1:8080](http://127.0.0.1:8080/) | [vibes-lab.madfam.io](https://vibes-lab.madfam.io/) | [web/index.html](web/index.html) |
+| Landing page | [localhost:8080](http://localhost:8080/) | [vibes.madfam.io](https://vibes.madfam.io/) | [web/landing.html](web/landing.html) |
+
+The development server binds to loopback. Override `PYTHON`, `COMMONS_DIR`,
+`TWIN_DIR` or `PORT` to change the local launch settings. The guitar controls
+use the classical-650 twin.
 
 To run the frequency lab independently, use
 `PYTHONPATH=vendor/spec/src .venv/bin/python server.py --commons projects`.
 This mode provides frequency probes and graph downloads. A configured twin that
 fails validation still fails readiness.
 
-1. Select a string and fret, then inspect the active nodes. Each wire comes from
+1. Open **Finger pluck**. Select a string and fret, then inspect the active nodes. Each wire comes from
    an input in the cartridge's `sound.graph.json`. **Save graph** preserves the
    source graph. Reference tuning and string selection are external inputs.
 2. Change the reference frequency. **Export for Nuit.one** builds a bank at that
@@ -41,8 +70,10 @@ fails validation still fails readiness.
 
 ## Read-only HTTP interface
 
-The server accepts GET and HEAD. Only the operator supplies source paths.
-The JSON endpoints use the same Python graph evaluator as `ho-sound`.
+Use the lab origin, `https://vibes-lab.madfam.io` or `http://127.0.0.1:8080`,
+for the paths below. The server accepts GET and HEAD. Only the operator
+supplies source paths. The JSON endpoints use the same Python graph evaluator
+as `ho-sound`.
 
 | Path | Response |
 | --- | --- |
@@ -50,6 +81,7 @@ The JSON endpoints use the same Python graph evaluator as `ho-sound`.
 | `/api/v1/nodes` | Native graph vocabulary with typed input sockets, outputs and parameter kinds |
 | `/api/v1/response?complex=finger-pluck&frequency_hz=220&length_mm=650` | Fundamental, attack and surviving modes with gain and decay |
 | `/api/v1/response?complex=reed-tine&frequency_hz=220` | Independent strike response |
+| `/api/v1/response?complex=rain-on-glass&frequency_hz=1150` | Independent probe response |
 | `/api/v1/bank?reference_hz=440` | Downloadable `instrument.sound.v1` JSON, canonically identical to the CLI build |
 | `/health` | Process liveness |
 | `/ready` | Sound catalog validation and successful compilation when a twin is configured |
@@ -65,15 +97,18 @@ export PYTHONPATH=vendor/spec/src
 .venv/bin/python stage.py
 .venv/bin/python -m unittest -q
 .venv/bin/python -m graph_census.cli projects --list --gate projects/graph-waiting.json
+node --test test_preview.cjs
 ```
 
 The [release check](stage.py) verifies the public licence notices, the compiled
 sound graphs and every guitar position. A release builds from the repository
 root with both submodules checked out. The [manual workflow](.github/workflows/build-deploy.yml)
 checks the main revision, signs the image and records its digest. The
-[Enclii manifest](enclii.yaml) declares a single host. The release can be
-verified against the revision returned by `/health`. Check `/ready` and compare
-the bank to `ho-sound verify` before accepting the release.
+[Enclii manifest](enclii.yaml) assigns both hosts to the same `vibes` service.
+Additional services use individual flat hosts of the form `vibes-<service>.madfam.io`.
+Check that the landing page opens the lab on its own host. Verify the revision
+returned by `/health`, check `/ready` and compare the lab's bank to
+`ho-sound verify` before accepting the release.
 
 ## Licences
 

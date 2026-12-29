@@ -31,6 +31,8 @@ jobs:
           python -m graph_census.cli projects --list --gate projects/graph-waiting.json
           python -m unittest -v
           node --check web/app.js
+          node --check web/collection.js
+          node test_preview.cjs
       - name: Check production WSGI entry point
         run: |
           VIBES_REVISION="$GITHUB_SHA" gunicorn --check-config 'server:create_app("projects","vendor/twins/fretted-neck-assembly/classical-650")'

@@ -8,28 +8,59 @@
   <title>Vibes · Vibration lab</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/collection.css">
+  <script defer src="/preview.js"></script>
+  <script defer src="/collection.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header><div class="wrap">
-    <div class="logo">
+    <a class="logo" href="https://vibes.madfam.io/" aria-label="Vibes home">
       <svg width="46" height="42" viewBox="0 0 48 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" stroke="currentColor">
         <path d="M3 22h6l6-12 7 24 9-28 6 16h8"/>
         <circle cx="31" cy="6" r="4" fill="#EEBC15"/><circle cx="22" cy="34" r="4" fill="#DCEFD9"/>
       </svg>Vibes
-    </div>
+    </a>
     <a href="https://madfam.io">MADFAM</a>
     <a href="/api/v1/complexes">API</a>
   </div></header>
   <main class="wrap">
     <div class="headline">
-      <h1>Vibration lab</h1>
-      <p>Simulated response · No physical measurements</p>
+      <h1 tabindex="-1" id="title">Vibration lab</h1>
+      <p>Simulations · No recordings or measurements</p>
     </div>
     <p id="status" role="status">Loading sound complexes…</p>
+    <p id="audioError" role="status" hidden></p>
+    <div id="library" hidden>
+      <div class="tools">
+        <label class="search">Find a sound
+          <input type="search" id="search" placeholder="Try “rain”, “guitar” or “vowel”" maxlength="120" autocomplete="off">
+        </label>
+        <label>Sort by
+          <select id="sort">
+            <option value="name">Name</option>
+            <option value="low">Lowest frequency</option>
+            <option value="high">Highest frequency</option>
+            <option value="modes">Most modes</option>
+          </select>
+        </label>
+      </div>
+      <div id="families" role="group" aria-label="Sound family"></div>
+      <div class="total">
+        <h2 id="resultCount" aria-live="polite"></h2>
+        <button id="clear" type="button" hidden>Clear filters</button>
+      </div>
+      <p id="empty" hidden>Try another name, tag or sound family.</p>
+      <ul id="results" aria-label="Sound studies"></ul>
+    </div>
+    <div class="back" hidden id="back">
+      <a id="browse" href="/">Browse all sounds</a>
+      <a id="sourceLink" href="https://github.com/madfam-org/sound-hyperobjects">Study notes</a>
+    </div>
     <div class="lab" hidden>
       <aside>
         <label>Sound complex<select id="source"></select></label>
+        <button type="button" id="listen" class="play" disabled>Preview sound</button>
         <label>Input<select id="input">
           <option value="twin">Fretted neck · 650 mm</option>
           <option value="free">Independent frequency</option>
@@ -52,6 +83,7 @@
             <label for="length">Vibrating length</label>
             <div class="value"><input type="number" id="length" min="0.01" max="10000" step="any" value="650" required>mm</div>
           </div>
+          <p id="profile"></p>
         </div>
         <button type="button" id="export" disabled>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 2V13 M5 8L10 13L15 8 M2 13V18H18V13"/></svg>
@@ -91,7 +123,7 @@
         </details>
       </section>
     </div>
-    <noscript>Enable JavaScript to inspect the graph or use the JSON API.</noscript>
+    <noscript>Enable JavaScript to browse sounds or <a href="/api/v1/complexes">read the catalogue as JSON</a>.</noscript>
   </main>
   <footer class="wrap">
     <a href="https://github.com/madfam-org/vibes">Source code</a>

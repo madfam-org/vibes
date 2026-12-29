@@ -23,11 +23,11 @@ class LabTest(unittest.TestCase):
     def setUp(self):
         self.app = server.create_app(ROOT, PACK)
 
-    def request(self, url, expected=200, method="GET"):
+    def request(self, url, expected=200, method="GET", host="vibes-lab.madfam.io"):
         env = {}
         setup_testing_defaults(env)
         path, _, query = url.partition("?")
-        env.update(PATH_INFO=path, QUERY_STRING=query, REQUEST_METHOD=method)
+        env.update(PATH_INFO=path, QUERY_STRING=query, REQUEST_METHOD=method, HTTP_HOST=host)
 
         def start(status, headers):
             self.assertEqual(int(status.split()[0]), expected, url)
@@ -43,6 +43,24 @@ class LabTest(unittest.TestCase):
         if method != "HEAD":
             self.assertEqual(int(self.headers["Content-Length"]), len(body))
         return body
+
+    def test_landing_and_lab_are_separate_origins(self):
+        for host in ("vibes.madfam.io", "VIBES.madfam.io:443", "localhost:8080"):
+            home = self.request("/", host=host)
+            self.assertEqual(home, self.request("/index.html", host=host))
+            self.assertIn(b'https://vibes-lab.madfam.io/', home)
+            self.assertNotIn(b'/app.js', home)
+            self.request("/landing.css", host=host)
+            for path in ("/api/v1/complexes", "/api/v1/bank", "/app.js", "/collection.js",
+                         "/preview.js", "/landing.html", "/collection.css"):
+                self.request(path, 404, host=host)
+        for host in ("vibes-lab.madfam.io", "127.0.0.1:8080"):
+            self.assertIn(b'/app.js', self.request("/", host=host))
+            self.request("/landing.html", 404, host=host)
+            self.request("/api/v1/nodes", host=host)
+        self.request("/", 421, host="unexpected.example")
+        for path in ("/ready", "/health"):
+            self.request(path, host="192.0.2.1:8080")
 
     def test_release_exposes_revision_and_public_sources(self):
         with patch.dict("os.environ", {"VIBES_REVISION": "a" * 40}):
@@ -101,6 +119,20 @@ class LabTest(unittest.TestCase):
             if length:
                 url += f"&length_mm={length}"
             self.assertEqual(json.loads(self.request(url)), response(sources[slug], 220, length))
+
+    def test_every_family_can_be_previewed_without_a_twin(self):
+        self.app = server.create_app(ROOT)
+        sources = json.loads(self.request("/api/v1/complexes"))["complexes"]
+        families = set()
+        for source in sources:
+            if source["excitation"]["role"] != "probe":
+                continue
+            study = source["graph"]["meta"]["study"]
+            families.add(study["family"])
+            with self.subTest(slug=source["slug"]):
+                actual = self.request(f"/api/v1/response?complex={source['slug']}&frequency_hz={study['hz']}")
+                self.assertEqual(json.loads(actual), response(source, study["hz"]))
+        self.assertEqual(families, {"instruments", "nature", "voices", "animals"})
 
     def test_download_matches_cli(self):
         for query, tuning in (("", 440), ("?reference_hz=432.5", 432.5)):

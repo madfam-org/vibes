@@ -14,10 +14,14 @@ kind: Service
 metadata:
   name: vibes
   project: vibes
-  description: Vibration lab and same-origin frequency API
+  description: Vibes landing and separate vibration lab with a same-origin API
 spec:
   domains:
     - name: vibes.madfam.io
+      environment: production
+      port: 80
+      tlsEnabled: true
+    - name: vibes-lab.madfam.io
       environment: production
       port: 80
       tlsEnabled: true

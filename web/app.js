@@ -41,6 +41,13 @@ function stops() {
 function pickSource() {
   source = catalog.complexes.find(row => row.slug === ui.source.value);
   const supported = source.excitation.role === 'string';
+  const study = studyOf(source);
+  ui.frequency.value = study.hz;
+  ui.profile.textContent = study.duration_s
+    ? 'Preview · '+study.duration_s+' s · '+Math.round(100*study.noise)+'% filtered noise'
+      + (study.end_ratio === 1 ? '' : ' · sweeps to ×'+study.end_ratio)
+      + (study.pulse_hz ? ' · '+study.pulse_hz+' Hz pulse' : '')
+    : '';
   ui.input.options[0].disabled = !supported || !hasGuitar();
   if (ui.input.options[0].disabled) ui.input.value = 'free';
   ui.lengthField.hidden = !supported;
@@ -65,9 +72,10 @@ function valid(el) {
 }
 
 async function refresh() {
+  stopPreview();
   const id = ++serial;
   clearTimeout(pending);
-  ui.export.disabled = true;
+  ui.listen.disabled = ui.export.disabled = true;
   status();
   const params = new URLSearchParams({complex: source.slug});
   try {
@@ -90,7 +98,7 @@ async function refresh() {
         document.querySelector('section').hidden = false;
         drawGraph();
         plot();
-        ui.export.disabled = false;
+        ui.listen.disabled = ui.export.disabled = false;
       } catch (err) {
         if (id === serial) fail(err);
       }
@@ -100,7 +108,7 @@ async function refresh() {
 function fail(err) {
   status(err.message || 'Could not read the frequency response.');
   document.querySelector('section').hidden = true;
-  ui.export.disabled = true;
+  ui.listen.disabled = ui.export.disabled = true;
 }
 
 function describe(node) {
@@ -111,11 +119,12 @@ function describe(node) {
       : 'The probe supplies a frequency independently of an instrument.'];
     case 'pluck': return ['Pluck',p.from_saddle_mm+' mm','The distance from the saddle determines how strongly each mode responds to the pluck.'];
     case 'strike': return ['Strike',p.role,'The strike excites the authored modes of a pitched '+p.role+'.'];
+    case 'excite': return ['Excitation','Free probe','Use the driving frequency directly, without a physical instrument or a string length.'];
     case 'partials': return ['Partials',p.modes.length+' ratios','Each ratio multiplies the driving frequency. Every partial has its own gain and decay.'];
     case 'decay': return ['Damping','× '+p.factor,'Multiply each incoming decay time by '+p.factor+'.'];
     case 'resonate': return ['Resonator',data.modes.length+' modes',data.length_mm
       ? 'At this length, modes with a node at the pluck point fall silent. The remaining gains share a fixed peak limit.'
-      : 'Combine the strike and the partials. Modes at or above 24 kHz are excluded.'];
+      : 'Combine the excitation and the partials. Modes at or above 24 kHz are excluded.'];
     case 'envelope': return ['Envelope',p.attack_ms+' ms','The attack ramps up over '+p.attack_ms+' ms. Each mode then fades at its own rate.'];
   }
 }
@@ -211,7 +220,7 @@ function plot() {
     bar.title = short(m.hz)+' Hz · '+short(m.gain)+' gain';
     return bar;
   }));
-  ui.basis.textContent = source.basis + ' The waveform shows four cycles after attack. Spectrum heights are relative to the strongest mode.';
+  ui.basis.textContent = source.basis + ' The waveform shows four cycles after attack. Spectrum heights are relative to the strongest mode. Both plots show the base response before any preview noise, pulse or pitch sweep.';
   document.querySelector('tbody').replaceChildren(...modes.map(m => {
     const row = document.createElement('tr');
     for (const n of [m.hz,m.gain,m.t60_s]) row.insertCell().textContent = short(n);
@@ -220,14 +229,11 @@ function plot() {
 }
 
 function reset() {
-  ui.source.value = (catalog.complexes.find(s => s.slug === 'finger-pluck')
-    || catalog.complexes.find(s => s.excitation.role === 'string') || catalog.complexes[0]).slug;
   ui.input.value = hasGuitar() ? 'twin' : 'free';
   ui.reference.value = 440;
   ui.string.selectedIndex = 2;
   stops();
   ui.fret.value = '5';
-  ui.frequency.value = 220;
   ui.length.value = 650;
   pickSource();
 }
@@ -238,7 +244,7 @@ async function init() {
   ui.source.replaceChildren(...catalog.complexes.map(s => new Option(s.name.en, s.slug)));
   const strings = catalog.targets.filter(pos => !pos.target.fret);
   ui.string.replaceChildren(...strings.map((s,i) => new Option(String(i+1),s.target.playable)));
-  ui.source.onchange = pickSource;
+  ui.source.onchange = () => {location.hash = ui.source.value;};
   ui.input.onchange = changeInput;
   ui.string.onchange = () => {stops();refresh()};
   ui.fret.onchange = refresh;
@@ -251,7 +257,6 @@ async function init() {
     else download(source.slug+'.response.json',{complex:source.slug,status:'simulated',...data});
   };
   window.addEventListener('resize', () => {if (data && !ui.export.disabled) drawGraph()});
-  document.querySelector('.lab').hidden = false;
-  reset();
+  collection();
 }
 init().catch(fail);
