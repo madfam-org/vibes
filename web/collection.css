@@ -1,7 +1,16 @@
 .logo{display:flex;text-decoration:none}
 #title:focus{outline:none}
-.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,24%);align-items:end;gap:24px;padding:22px 0}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(215px,22%));align-items:end;gap:20px;padding:22px 0}
 .tools select{margin-bottom:0}
+#credits{padding:12px 0;line-height:1.5;border-bottom:1px solid #cdc6d0;overflow-wrap:anywhere}
+#credits a{color:var(--purple)}
+#credits details{border:0;margin:0}
+#credits summary{padding:10px 0 6px}
+#more{display:block;margin:0 auto 28px;padding:10px 24px;border:2px solid;border-radius:8px;background:var(--lilac);text-decoration:none}
+#more:hover{background:var(--gold)}
+.description,.lab aside{min-width:0}
+.terms,.study,.headline h1{overflow-wrap:anywhere}
+#source{max-width:100%;text-overflow:ellipsis}
 #search{font:500 17px Figtree,sans-serif;width:100%;border:1.6px solid;border-radius:8px;min-height:46px;padding:8px 14px;margin-top:7px;caret-color:var(--purple)}
 #search::placeholder{color:#63596b}
 #families{display:flex;flex-wrap:wrap;gap:0 26px;border-bottom:2px solid}
@@ -14,7 +23,7 @@
 .back{min-height:56px;border-bottom:1px solid}
 #empty{margin-bottom:36px}
 #results{list-style:none;margin:0;padding:0 0 28px}
-#results li{display:grid;grid-template-columns:124px minmax(0,1fr) minmax(110px,14%) minmax(120px,18%) 85px 100px;align-items:center;gap:2%;border-top:1px solid #cdc6d0;min-height:90px;padding:13px 8px}
+#results li{display:grid;grid-template-columns:124px minmax(0,1fr) minmax(110px,14%) minmax(120px,18%) 85px 118px;align-items:center;gap:2%;border-top:1px solid #cdc6d0;min-height:90px;padding:13px 8px}
 #results li:hover,#results li:focus-within{background:#f5f9f3}
 #results li:has([aria-pressed=true]){background:var(--meadow)}
 .study{color:var(--purple);font-size:20px;line-height:1.4;text-decoration-thickness:1px}
@@ -33,7 +42,8 @@
 #profile:empty{display:none}
 #audioError{color:#75203a;padding:12px 0}
 @media(max-width:960px){
-  #results li{grid-template-columns:112px 1fr 120px 88px 90px}
+  #results li{grid-template-columns:112px minmax(0,1fr) 120px 88px 104px}
+  .frequency{font-size:15px}
   .weights{display:none}
   #listen{align-self:end}
   #profile{margin-top:14px}
@@ -49,8 +59,8 @@
   .terms{font-size:14px;line-height:1.4}
   .study{font-size:18px}
   .tools{grid-template-columns:1fr;gap:12px;padding:16px 0}
-  .tools label:last-child{display:flex;align-items:center;gap:12px}
-  .tools select{width:auto;flex:1;margin:0}
+  .tools label:not(.search){display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center}
+  .tools select{margin:0;min-width:0}
   #families{font-size:15px;gap:2px 12px}
   #families button{padding:0 0 3px;border-bottom-width:3px}
   .total{min-height:56px}

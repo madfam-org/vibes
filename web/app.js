@@ -39,7 +39,6 @@ function stops() {
 }
 
 function pickSource() {
-  source = catalog.complexes.find(row => row.slug === ui.source.value);
   const supported = source.excitation.role === 'string';
   const study = studyOf(source);
   ui.frequency.value = study.hz;
@@ -239,9 +238,10 @@ function reset() {
 }
 
 async function init() {
-  catalog = await get('/api/v1/complexes');
+  catalog = await get('/api/v1/complexes?view=index');
   if (!hasGuitar()) ui.input.closest('label').hidden = true;
-  ui.source.replaceChildren(...catalog.complexes.map(s => new Option(s.name.en, s.slug)));
+  const ordered = [...catalog.complexes].sort((a,b) => a.name.en.localeCompare(b.name.en, 'en'));
+  ui.source.replaceChildren(...ordered.map(s => new Option(s.name.en, s.slug)));
   const strings = catalog.targets.filter(pos => !pos.target.fret);
   ui.string.replaceChildren(...strings.map((s,i) => new Option(String(i+1),s.target.playable)));
   ui.source.onchange = () => {location.hash = ui.source.value;};
@@ -254,7 +254,8 @@ async function init() {
   ui['graph-source'].onclick = () => download(source.slug+'.graph.json', source.graph);
   ui.export.onclick = () => {
     if (isTwin()) location.href = '/api/v1/bank?reference_hz='+ui.reference.valueAsNumber;
-    else download(source.slug+'.response.json',{complex:source.slug,status:'simulated',...data});
+    else download(source.slug+'.response.json',{complex:source.slug,status:'simulated',
+      provenance:source.graph.meta?.provenance,...data});
   };
   window.addEventListener('resize', () => {if (data && !ui.export.disabled) drawGraph()});
   collection();

@@ -4,9 +4,12 @@
 [vibration lab](https://vibes-lab.madfam.io/) to inspect a simulated response
 for an instrument part or an independent frequency. The lab hosts the
 read-only API. Browse the four sound families, preview a short simulated signal
-or select a study to inspect its graph. No recordings are included.
+or select a study to inspect its graph. Source-based models include licence and
+creator details. No recordings are served.
 
 - [Native graph catalogue](https://vibes-lab.madfam.io/api/v1/complexes)
+- [Compact search index](https://vibes-lab.madfam.io/api/v1/complexes?view=index)
+- [Recording sources and attribution](https://github.com/madfam-org/sound-hyperobjects/blob/main/NOTICE.md)
 - [Typed node vocabulary](https://vibes-lab.madfam.io/api/v1/nodes)
 - [Vibes source and API documentation](https://github.com/madfam-org/vibes)
 - [Sound commons](https://github.com/madfam-org/sound-hyperobjects)

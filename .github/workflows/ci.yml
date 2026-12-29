@@ -27,7 +27,7 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Verify public inputs and match the Python reference bank
         run: |
-          python stage.py
+          VIBES_REVISION="$GITHUB_SHA" python stage.py --prepare-release release
           python -m graph_census.cli projects --list --gate projects/graph-waiting.json
           python -m unittest -v
           node --check web/app.js
@@ -35,4 +35,4 @@ jobs:
           node test_preview.cjs
       - name: Check production WSGI entry point
         run: |
-          VIBES_REVISION="$GITHUB_SHA" gunicorn --check-config 'server:create_app("projects","vendor/twins/fretted-neck-assembly/classical-650")'
+          VIBES_REVISION="$GITHUB_SHA" gunicorn --check-config 'server:create_app("projects","vendor/twins/fretted-neck-assembly/classical-650",prepared="release")'
