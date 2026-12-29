@@ -73,6 +73,20 @@ fails validation still fails readiness.
    no string length and works here independently of the guitar. **Save response**
    exports the individual simulation as JSON.
 
+### Local visual editing
+
+Run `./start-local.command --live` instead of the normal launcher, then use
+`/impeccable live` in this checkout. If port 8080 is busy, set `PORT` to a
+free port and use that port in both URLs. Open the [landing page](http://localhost:8080/)
+or the [lab](http://127.0.0.1:8080/), select an element and describe the
+change. Reload an already open page after starting Live.
+
+The [picker configuration](.impeccable/live/config.json) covers both pages.
+Only the opt-in loopback adapter allows a tagged page to load the helper
+from its local port, connect to it and use inline styles. Exit Live from
+the picker to remove the temporary tags, then reload. Check the HTML diff
+before committing. The default launcher and production image omit the adapter.
+
 ## Read-only HTTP interface
 
 Use the lab origin, `https://vibes-lab.madfam.io` or `http://127.0.0.1:8080`,
