@@ -127,7 +127,7 @@ function showCredit(row) {
     return a;
   };
   const recording = p.dataset ? 'Freesound recording '+p.id : p.library+' sample';
-  ui.credits.replaceChildren(recorded(row) ? 'Original · ' : 'Model based on ',link(recording,p.url),
+  ui.credits.replaceChildren('Graph based on ',link(recording,p.url),
     ' by '+p.creator+' · ',link('CC0 recording',p.licence_url),' · MIT graph');
   if (p.dataset) {
     const d = p.dataset;
@@ -150,11 +150,11 @@ async function openView() {
   clearTimeout(pending);
   status();
   ui.credits.hidden = true;
-  ui.graphOnly.disabled = ui.listen.disabled = ui.export.disabled = true;
+  disablePreviews();
   const row = catalog.complexes.find(r => r.slug === location.hash.slice(1));
   ui.tagline.textContent = row
-    ? recorded(row) ? 'Source-assisted model and original recording' : 'Simulation from a native graph'
-    : catalog.excerpts ? 'Open a study to compare its model and source' : 'Simulated previews · Source credits in each study';
+    ? originOf(row) === 'original' ? 'Simulation from an authored graph' : 'The graph plays without a recording'
+    : 'Play a graph or open a sound to inspect it';
   if (row && !previous) lastLink = document.activeElement;
   ui.library.hidden = Boolean(row);
   const lab = document.querySelector('.lab');
@@ -213,7 +213,20 @@ function collection() {
   ui.listen.onclick = () => preview(ui.listen,source,data);
   ui.original.onclick = () => preview(ui.original,source,null,'original');
   ui.inspector.ontoggle = inspectIfOpen;
-  ui.graphOnly.onclick = () => preview(ui.graphOnly,source,data,'graph');
+  ui.graphOnly.onclick = () => preview(ui.graphOnly,source,data,'modal');
+  ui.assisted.onclick = () => preview(ui.assisted,source,data,'assisted');
+  ui.renderWav.onclick = () => saveSound(ui.renderWav);
+  ui.savePlayer.onclick = () => saveSound(ui.savePlayer);
+  ui.recording.onclick = () => saveSound(ui.recording);
+  for (const [field,out] of Object.values(layerFields)) {
+    ui[field].oninput = () => {
+      stopPreview();
+      clearInspection();
+      ui[out].value = ui[field].value+'%';
+      ui[field].setAttribute('aria-valuetext', ui[out].value);
+      if (fitted(source) && !ui.export.disabled) drawGraph();
+    };
+  }
   ui.texture.oninput = () => {
     stopPreview();
     clearInspection();

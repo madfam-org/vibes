@@ -13,9 +13,10 @@ def digest(data):
 
 
 class Excerpts:
-    def __init__(self, directory: Path, commons: Path):
+    def __init__(self, directory: Path, commons: Path, *, graph_digests=None):
         self.directory = directory
         self.commons = commons
+        self.graph_digests = graph_digests
         payload = (directory / "index.json").read_bytes()
         if digest(payload) != LOCK.read_text().strip():
             raise ValueError("Unexpected excerpt pack.")
@@ -28,7 +29,9 @@ class Excerpts:
             self._path(item)
 
     def _check_graph(self, slug, item):
-        if digest((self.commons / slug / "sound.graph.json").read_bytes()) != item["graph_sha256"]:
+        actual = (self.graph_digests.get(slug) if self.graph_digests is not None
+                  else digest((self.commons / slug / "sound.graph.json").read_bytes()))
+        if actual != item["graph_sha256"]:
             raise ValueError("The excerpt belongs to another graph revision.")
 
     def _path(self, item):
@@ -58,10 +61,16 @@ class Excerpts:
 
     def check(self, sources):
         """Build-time coverage and integrity check, outside the WSGI process."""
-        rows = {row["slug"]: row for row in sources if row["graph"]["meta"].get("provenance")}
-        if rows.keys() != self.items.keys():
-            raise ValueError("Every recording-based graph must have one credited excerpt.")
-        for slug, row in rows.items():
+        checked = set()
+        for row in sources:
+            if not row["graph"]["meta"].get("provenance"):
+                continue
+            slug = row["slug"]
+            if slug in checked or slug not in self.items:
+                raise ValueError("Every recording-based graph must have one credited excerpt.")
             self.describe(slug, row)
             self.audio(slug)
-        print(f"{len(rows)} verified CC0 excerpts")
+            checked.add(slug)
+        if checked != self.items.keys():
+            raise ValueError("Every recording-based graph must have one credited excerpt.")
+        print(f"{len(checked)} verified CC0 excerpts")

@@ -42,7 +42,7 @@ jobs:
           {
             "name": "vibes",
             "dockerfile": "Dockerfile",
-            "paths": "projects Dockerfile server.py stage.py capture.py excerpts.py excerpts.sha256 web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
+            "paths": "projects Dockerfile server.py library.py offline.py stage.py capture.py excerpts.py excerpts.sha256 web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
             "build_args": "VIBES_REVISION=${{ github.sha }}"
           }
         ]

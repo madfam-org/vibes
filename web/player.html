@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@digest@@'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibes · Offline graph player</title>
+<style>
+@font-face{font-family:Amarante;src:url(data:font/woff2;base64,@@amarante@@) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;src:url(data:font/woff2;base64,@@figtree@@) format("woff2");font-weight:400 700;font-display:swap}
+:root{--ink:#111;--purple:#58326f;--gold:#eebc15;--meadow:#dcefd9;--lilac:#e9def1;--forest:#1b5322}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:white;font:17px/1.45 Figtree,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(780px,91%);margin:auto}
+header{background:var(--purple);border-bottom:2px solid var(--ink);color:white}
+header>div,.row,.brand{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header>div{min-height:68px;font-size:15px;font-weight:700}
+.brand{font:32px Amarante,serif}
+main{margin:clamp(24px,6vh,64px) auto;overflow-wrap:anywhere}
+h1{font:clamp(34px,5.6vw,54px)/1.12 Amarante,serif;margin:18px 0 8px;text-wrap:balance}
+p{margin:8px 0 14px}
+#properties{font-size:16px;font-weight:600;text-wrap:balance}
+button,select,input,summary,label{font:inherit;color:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
+button,select,.open{min-height:46px;border:1.5px solid var(--ink);border-radius:8px;padding:9px 15px;color:var(--ink);background:white;max-width:100%}
+button:disabled{color:#595959;cursor:wait}
+button:enabled:hover,.open:hover{background:var(--lilac)}
+:focus-visible,.open:focus-within{outline:3px solid var(--ink);outline-offset:4px}
+.open{position:relative;font-size:16px;display:inline-flex;align-items:center}
+.open input{position:absolute;inset:0;opacity:0;width:100%;max-width:100%;height:100%;cursor:pointer}
+#actions{flex-wrap:wrap;justify-content:flex-start;gap:8px 22px;margin:16px 0 28px}
+#play{background:var(--gold);border:2px solid var(--ink);min-width:152px}
+#play:enabled:hover{background:var(--lilac)}
+#save{color:var(--purple);border:0;text-underline-offset:4px;text-decoration:underline;padding-inline:0}
+#choices{flex-wrap:wrap;font-size:16px;justify-content:flex-start}
+select{min-width:0;flex:1;font-weight:500}
+figure{margin:24px 0 0;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(138px,24vh,220px);background-color:var(--meadow);background-image:radial-gradient(#1b532241 1px,transparent 1px);background-size:16px 16px}
+figcaption{padding:10px 14px;border-top:1.5px solid;font-size:15px;font-weight:600}
+#duration{white-space:nowrap}
+#files{border-top:2px solid;padding:18px 0;gap:12px;flex-wrap:wrap}
+#files span{font-size:15px;flex:1;min-width:210px}
+details{border-top:1px solid;padding:0 4px;font-size:15px}
+summary{padding:14px 0;color:var(--purple)}
+pre{white-space:pre-wrap;max-height:300px;overflow:auto;font-size:13px}
+#message{font-weight:700;color:var(--purple)}
+@media(max-width:540px){
+  header>div{min-height:57px;font-size:14px}.brand{font-size:26px;gap:5px}.brand svg{width:32px}
+  #choices label,select{flex-basis:100%}#actions{gap:8px 16px}#play{min-width:131px}
+  figcaption{font-size:14px;padding:10px}#files{align-items:flex-start;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<header><div><span class="brand">
+  <svg width="40" height="40" viewBox="0 0 48 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" stroke="currentColor">
+    <path d="M3 22h6l6-12 7 24 9-28 6 16h8"/>
+    <circle cx="31" cy="6" r="4" fill="#eebc15"/><circle cx="22" cy="34" r="4" fill="#dcefd9"/>
+  </svg>Vibes
+</span>Offline graph player</div></header>
+<main>
+  <div id="choices" class="row" hidden>
+    <label for="choice">Sound complex</label><select id="choice"></select>
+  </div>
+  <h1 id="title">Open a sound graph</h1>
+  <p id="properties">Vibes synthesizes sound from the nodes in a graph. All processing stays on this device.</p>
+  <p id="message" role="status" hidden></p>
+  <div id="audition" hidden>
+    <figure>
+      <canvas id="wave" aria-label="Waveform of the synthesized sound"></canvas>
+      <figcaption class="row"><span id="caption"></span><span id="duration"></span></figcaption>
+    </figure>
+    <div id="actions" class="row">
+      <button id="play" type="button" aria-pressed="false" disabled>▶ Play graph</button>
+      <button id="save" type="button">Save graph</button>
+    </div>
+  </div>
+  <div class="row" id="files">
+    <label class="open">Open graph<input id="file" type="file" accept=".json,application/json"></label>
+    <span>Choose a Vibes <strong>.graph.json</strong> file. Playback needs no recording or internet connection.</span>
+  </div>
+  <details id="credits" hidden>
+    <summary>Graph credits</summary>
+    <div id="credit"></div>
+  </details>
+  <details>
+    <summary>Software and licences</summary>
+    <p>The Vibes renderer and its readable source are included in this file. Each graph keeps its own credits. This player contains no recordings.</p>
+    <pre tabindex="0">@@notices@@</pre>
+  </details>
+  <noscript>Enable JavaScript to synthesize this graph locally.</noscript>
+</main>
+<script type="application/json" id="documents">[]</script>
+<script>@@script@@</script>
+</body>
+</html>

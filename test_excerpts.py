@@ -14,6 +14,7 @@ from wsgiref.util import setup_testing_defaults
 import capture
 import excerpts
 import server
+import stage
 from projects.docs.importer import sources
 
 
@@ -91,7 +92,8 @@ class ExcerptApiTest(unittest.TestCase):
         self.path.write_bytes(self.wav)
         self.graph = self.root / "tone/sound.graph.json"
         self.graph.parent.mkdir()
-        self.row = {"slug": "tone", "graph": {"meta": {"provenance": self.credit}}}
+        self.row = {"slug": "tone", "name": {"en": "Tone"}, "excitation": {"role": "probe"},
+                    "modes": [{"gain": 1}], "graph": {"meta": {"provenance": self.credit}}}
         self.graph.write_text(json.dumps(self.row["graph"]))
         self.item["graph_sha256"] = excerpts.digest(self.graph.read_bytes())
         manifest = json.dumps({"tone": self.item}).encode()
@@ -100,7 +102,7 @@ class ExcerptApiTest(unittest.TestCase):
         lock.write_text(excerpts.digest(manifest))
         self.enterContext(patch.object(excerpts, "LOCK", lock))
         self.enterContext(patch.dict(os.environ, VIBES_EXCERPTS=str(self.files), VIBES_REVISION="a"*40))
-        self.enterContext(patch.object(server, "catalog", return_value=[self.row]))
+        self.enterContext(patch.object(server, "iter_catalog", return_value=[self.row]))
         self.app = server.create_app(self.root)
 
     def request(self, path, code=200, method="GET", host="127.0.0.1"):
@@ -139,6 +141,26 @@ class ExcerptApiTest(unittest.TestCase):
             self.request(descriptor, 404)
             self.request(path, 404)
 
+    def test_prepared_release_with_optional_pack_and_no_raw_graphs(self):
+        prepared = self.root / "release"
+        prepared.mkdir()
+        library = server.Library()
+        with (prepared / "complexes.rows").open("xb") as stream:
+            library.add(self.row, stream, graph_digest=self.item["graph_sha256"])
+        library.save(prepared, os.environ["VIBES_REVISION"])
+        self.graph.unlink()
+        stage.verify_excerpts(prepared)
+        self.app = server.create_app(self.root, prepared=prepared)
+        self.assertEqual(self.request(excerpts.PREFIX + "/" + self.item["sha256"] + ".wav"), self.wav)
+        library.origins["tone"] = "0" * 64
+        library.save(prepared, os.environ["VIBES_REVISION"])
+        with self.assertRaisesRegex(ValueError, "graph revision"):
+            stage.verify_excerpts(prepared)
+        with self.assertLogs(level="WARNING"):
+            self.app = server.create_app(self.root, prepared=prepared)
+        self.request(excerpts.PREFIX + "?slug=tone", 404)
+        self.assertEqual(json.loads(self.request("/api/v1/complexes?slug=tone")), self.row)
+
     def test_reject_mixed_releases_and_corruption(self):
         pack = excerpts.Excerpts(self.files, self.root)
         pack.check([self.row])
@@ -149,7 +171,16 @@ class ExcerptApiTest(unittest.TestCase):
         self.graph.write_text("{}")
         self.request(excerpts.PREFIX + "?slug=tone", 503)
         with self.assertRaisesRegex(ValueError, "graph revision"):
-            server.create_app(self.root)
+            excerpts.Excerpts(self.files, self.root)
+        with self.assertLogs(level="WARNING"):
+            self.app = server.create_app(self.root)
+        self.request(excerpts.PREFIX + "?slug=tone", 404)
+        self.request(excerpts.PREFIX + "/" + self.item["sha256"] + ".wav", 404)
+        self.assertEqual(json.loads(self.request("/api/v1/complexes?slug=tone")), self.row)
         (self.files / "index.json").write_bytes(b"{}")
         with self.assertRaisesRegex(ValueError, "Unexpected excerpt pack"):
-            server.create_app(self.root)
+            excerpts.Excerpts(self.files, self.root)
+        with self.assertLogs(level="WARNING"):
+            self.app = server.create_app(self.root)
+        self.request(excerpts.PREFIX + "?slug=tone", 404)
+        self.assertEqual(json.loads(self.request("/api/v1/complexes?slug=tone")), self.row)

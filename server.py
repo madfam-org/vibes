@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import math
 import os
 import re
@@ -16,10 +17,12 @@ from wsgiref.simple_server import WSGIServer, make_server
 
 from hyperobject_graph import export_catalogue
 from hyperobjects_schemas.generator_output import canonical_json
-from hyperobjects_sound import build_bank, catalog, response
+from hyperobjects_sound import bank_from_catalog, build_bank, iter_catalog, response
 from hyperobjects_sound.graph import SOUND_PACK
 
 from excerpts import Excerpts, PREFIX
+from library import FullCatalogue, Library
+from offline import template as offline_player
 
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {
@@ -31,6 +34,8 @@ STATIC = {
     "/listen.js": "text/javascript; charset=utf-8",
     "/listen-worker.js": "text/javascript; charset=utf-8",
     "/spectral.js": "text/javascript; charset=utf-8",
+    "/dsp.js": "text/javascript; charset=utf-8",
+    "/native.js": "text/javascript; charset=utf-8",
     "/preview.js": "text/javascript; charset=utf-8",
     "/collection.js": "text/javascript; charset=utf-8",
     "/landing.css": "text/css; charset=utf-8",
@@ -71,7 +76,7 @@ def _number(params: dict, name: str) -> float:
     raise BadQuery(f"Supply a finite number for {name}.")
 
 
-def _inspect(sources: dict[str, dict], raw: str) -> dict:
+def _inspect(sources: Library, raw: str) -> dict:
     params = _query(raw, "complex", "frequency_hz", "length_mm")
     source = sources.get(params.get("complex"))
     if source is None:
@@ -79,24 +84,21 @@ def _inspect(sources: dict[str, dict], raw: str) -> dict:
     hz = _number(params, "frequency_hz")
     length = _number(params, "length_mm") if "length_mm" in params else None
     try:
-        return response(source, hz, length)
+        # iter_catalog already compiled and verified the graph. Retune its
+        # validated modal projection without recompiling every oscillator.
+        probe = {key: value for key, value in source.items() if key != "graph"}
+        return response(probe, hz, length)
     except ValueError as exc:
         raise BadQuery(str(exc)) from exc
 
 
-def _index_row(source: dict) -> dict:
-    """Keep the search list small. Detail requests carry the full source and evidence."""
-    meta = source["graph"].get("meta", {})
-    summary = {"study": meta["study"]} if "study" in meta else {}
-    provenance = meta.get("provenance")
-    if isinstance(provenance, dict):
-        summary["provenance"] = {key: provenance[key] for key in ("library", "creator", "licence")
-                                 if key in provenance}
-    return {
-        "slug": source["slug"], "name": source["name"], "excitation": source["excitation"],
-        "modes": [{"gain": mode["gain"]} for mode in source["modes"]],
-        "graph": {"meta": summary},
-    }
+@lru_cache(maxsize=1)
+def _local_library(root, stamp):
+    """Share one validated local snapshot until either half of a cartridge changes."""
+    library = Library()
+    for row in iter_catalog(root):
+        library.add(row)
+    return library
 
 
 def _source_stamp(root: Path) -> tuple:
@@ -118,32 +120,29 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
     revision = os.environ.get("VIBES_REVISION", "")
     released = bool(re.fullmatch(r"[0-9a-f]{40}", revision))
     prepared = Path(prepared) if released and prepared is not None else None
-    bank_root = prepared / "bank" if prepared else root
+    library = Library.open(prepared, revision) if prepared else None
     directory = os.environ.get("VIBES_EXCERPTS")
-    excerpts = Excerpts(Path(directory), root) if directory else None
-
-    # Release inputs are immutable. Keep local edits visible without a restart.
-    @lru_cache(maxsize=8 if released else 0)
-    def instrument(reference_hz: float):
-        return build_bank(bank_root, pack, reference_hz=reference_hz)
-
-    @lru_cache(maxsize=1)
-    def read_sources(stamp):
-        if prepared:
-            snapshot = json.loads((prepared / "sources.json").read_bytes())
-            if snapshot["revision"] != revision or not snapshot["sources"]:
-                raise ValueError("Expected a catalogue prepared for this release.")
-            rows = snapshot["sources"]
-        else:
-            rows = catalog(root)
-        return {row["slug"]: row for row in rows}
+    try:
+        excerpts = (Excerpts(Path(directory), root, graph_digests=library.origins if library else None)
+                    if directory else None)
+    except (OSError, ValueError):
+        # A missing or mismatched optional pack can never authorize comparison.
+        # Release staging still requires full verification before publication.
+        logging.warning("Original comparisons disabled. The excerpt pack failed verification.")
+        excerpts = None
 
     def sources():
-        return read_sources(None if released else _source_stamp(root))
+        return library if library is not None else _local_library(root, None if released else _source_stamp(root))
+
+    @lru_cache(maxsize=8 if released else 0)
+    def instrument(reference_hz: float):
+        if prepared:
+            return build_bank(prepared / "bank", pack, reference_hz=reference_hz)
+        return bank_from_catalog(sources().instruments(), pack, reference_hz=reference_hz)
 
     @lru_cache(maxsize=2 if released else 0)
-    def catalogue_bytes(compact: bool) -> bytes:
-        rows = sources().values()
+    def catalogue_bytes(compact: bool):
+        rows = sources()
         bank = instrument(440.0) if pack is not None else None
         positions = {}
         if bank is not None:
@@ -152,16 +151,15 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                 for voice in item["voices"]:
                     key = canonical_json(voice["target"])
                     positions[key] = {k: voice[k] for k in fields if k in voice}
-        return canonical_json({
-            "complexes": [_index_row(row) for row in rows] if compact else list(rows),
-            "nodes": "/api/v1/nodes", "geometry": bank["geometry"] if bank else None,
-            "targets": list(positions.values()),
-        }) + b"\n"
+        metadata = {"nodes": "/api/v1/nodes", "geometry": bank["geometry"] if bank else None,
+                    "targets": list(positions.values())}
+        if not compact:
+            return FullCatalogue(rows, metadata)
+        return canonical_json({"complexes": rows.index, **metadata}) + b"\n"
 
     if prepared:
-        # Gunicorn preloads these immutable responses before forking its workers.
+        # Preload the compact index and bank only. Read graph data on demand.
         catalogue_bytes(True)
-        catalogue_bytes(False)
 
     def app(environ, start_response):
         method = environ.get("REQUEST_METHOD")
@@ -169,10 +167,11 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         raw = environ.get("QUERY_STRING", "")
 
         def send(status, content, mime=JSON, extra=(), cache="no-store, no-transform"):
-            body = content if isinstance(content, bytes) else canonical_json(content) + b"\n"
+            streaming = isinstance(content, FullCatalogue)
+            body = content if streaming or isinstance(content, bytes) else canonical_json(content) + b"\n"
             start_response(f"{status} {HTTPStatus(status).phrase}", [
                 ("Content-Type", mime),
-                ("Content-Length", str(len(body))),
+                ("Content-Length", str(body.size if streaming else len(body))),
                 ("Cache-Control", cache),
                 ("Content-Security-Policy", ("default-src 'self'; base-uri 'none'; "
                  "frame-ancestors 'none'; object-src 'none'; form-action 'none'")),
@@ -184,7 +183,7 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                 ("Cross-Origin-Resource-Policy", "same-origin"),
                 *extra,
             ])
-            return [] if method == "HEAD" else [body]
+            return [] if method == "HEAD" else (body if streaming else [body])
 
         if method not in ("GET", "HEAD"):
             return send(405, {"error": "Use GET or HEAD."}, extra=[("Allow", "GET, HEAD")])
@@ -202,6 +201,11 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
             if lab and path == "/landing.css":
                 return send(404, {"error": "Not found."})
         try:
+            if path == "/api/v1/player":
+                _query(raw)
+                return send(200, offline_player(), "text/html; charset=utf-8", [
+                    ("Content-Disposition", 'attachment; filename="vibes-offline.html"'),
+                ])
             if path == PREFIX:
                 params = _query(raw, "slug")
                 if "slug" not in params:

@@ -42,16 +42,27 @@
 #audition .play{width:100%}
 #comparison{grid-column:1/-1;min-width:0}
 #comparison label{display:flex;justify-content:space-between}
-#amount,#recording{color:var(--purple)}
-#comparison .ends{margin-top:-4px}
-#texture{height:44px}
-#mixHint,#format,#sourceNote{font-size:15px;line-height:1.4;text-wrap:pretty}
+#comparison output,#recording,.graph-files button{color:var(--purple)}
+.graph-files{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-size:15px}
+#comparison input{height:40px}
+#comparison p{font-size:15px;line-height:1.4;text-wrap:pretty}
 #sourceNote{margin:8px 0 0}
-#mixHint{margin:10px 0}
-#graphOnly[aria-pressed=false]:not(:hover){background:white}
-.alternatives{display:grid;grid-template-columns:minmax(128px,1fr) auto;align-items:center;gap:18px}
-#recording{display:flex;min-height:44px;align-items:center;justify-content:center}
-#format{display:block;margin-top:10px;font-weight:500}
+#format{font-weight:500;margin-bottom:14px}
+#layers label:not(:first-child){margin-top:3px}
+#alternatives{margin:8px 0 0;border-top:1px solid #b8aabb}
+#alternatives summary{color:var(--purple);padding:12px 0}
+#alternatives p{margin:9px 0 15px}
+#alternatives .play[aria-pressed=false]:not(:hover),#original[aria-pressed=false]:not(:hover){background:white}
+#listen:only-child,#listen:has(+ #original[hidden]){grid-column:1/-1}
+.graph-files button:disabled{color:#595959;cursor:not-allowed}
+#graph.fitted .node{width:min(16.7%,146px);min-height:70px;padding:7px 2px;font-size:clamp(15px,1.2vw,17px)}
+#graph.fitted .node[data-type=resynthesize]{background:var(--lilac)}
+#graph.fitted .node[aria-pressed=true]{background:var(--gold)}
+#graph.fitted .node span{font-size:13px;margin-top:4px}
+@media(max-width:620px){
+  #graph.fitted .node{width:39%;min-height:62px}
+  #graph.fitted+#trace{padding:12px 14px}
+}
 .play[aria-busy=true]{cursor:progress}
 #profile{line-height:1.46}
 #profile:empty{display:none}
@@ -63,7 +74,11 @@
   #audition{align-self:end}
   aside:has(.compare)>label:first-child,aside:has(.compare)>#free{grid-column:1;grid-row:1;align-self:start}
   aside:has(.compare)>#free{grid-row:2}
-  #audition.compare{grid-column:2;grid-row:1/3;align-self:start}
+  aside:has(.compare){grid-template-rows:auto auto auto auto 1fr;align-items:start}
+  aside:has(.compare)>#export{grid-column:1;grid-row:3}
+  aside:has(.compare)>#help{grid-column:1;grid-row:4}
+  aside:has(.compare)>#reset{grid-column:1;grid-row:5}
+  #audition.compare{grid-column:2;grid-row:1/6;align-self:start}
   #profile{margin-top:14px}
   #families{gap:0 14px}
 }
