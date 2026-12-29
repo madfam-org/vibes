@@ -9,7 +9,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/collection.css">
-  <script defer src="/preview.js"></script>
+  <script defer src="/listen.js"></script>
   <script defer src="/collection.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -27,7 +27,7 @@
   <main class="wrap">
     <div class="headline">
       <h1 tabindex="-1" id="title">Vibration lab</h1>
-      <p>Simulated previews · Source credits in each study</p>
+      <p id="tagline">Simulated previews · Source credits in each study</p>
     </div>
     <p id="status" role="status">Loading sound complexes…</p>
     <p id="audioError" role="status" hidden></p>
@@ -71,7 +71,21 @@
     <div class="lab" hidden>
       <aside>
         <label>Sound complex<select id="source"></select></label>
-        <button type="button" id="listen" class="play" disabled>Preview sound</button>
+        <div id="audition" role="group" aria-label="Listen and compare">
+          <button type="button" id="listen" class="play" aria-pressed="false" disabled>Preview sound</button>
+          <button type="button" id="original" class="play" aria-pressed="false" hidden>Original</button>
+          <div id="comparison" hidden>
+            <label for="texture">Texture <output id="amount" for="texture">100%</output></label>
+            <input id="texture" type="range" min="0" max="100" value="100" aria-describedby="mixHint">
+            <div class="ends"><span>Resonances</span><span>Full sound</span></div>
+            <p id="mixHint">Lower the texture to hear the recording’s energy around the graph’s peaks.</p>
+            <div class="alternatives">
+              <button type="button" id="graphOnly" class="play" aria-pressed="false" disabled>Graph only</button>
+              <a id="recording" hidden>Save WAV</a>
+            </div>
+            <span id="format"></span>
+          </div>
+        </div>
         <label>Input<select id="input">
           <option value="twin">Fretted neck · 650 mm</option>
           <option value="free">Independent frequency</option>
@@ -112,9 +126,26 @@
           <div id="graph" role="group" aria-label="Inspect a node"><svg id="links" aria-hidden="true"></svg></div>
           <div id="trace" aria-live="polite"></div>
         </div>
+        <details id="inspector">
+          <summary>Inspect preview frequencies over time</summary>
+          <p id="measurement" role="status">Preview a sound to inspect the frequencies you heard.</p>
+          <div id="timePlot" hidden>
+            <div class="frequency-map">
+              <div class="scale"><span id="highBand"></span><span id="midBand"></span><span id="lowBand"></span><span>20 Hz</span></div>
+              <div class="image">
+                <canvas id="spectrogram" role="img" aria-label="Frequency against time. Darker purple marks stronger energy."></canvas>
+                <span id="cursor"></span>
+              </div>
+            </div>
+            <input id="moment" type="range" min="0" step="1" aria-label="Inspect time in preview" aria-describedby="readout">
+            <div class="ends"><span>0 s</span><span id="timeEnd"></span></div>
+            <output id="readout" for="moment"></output>
+            <p>Darker purple shows stronger frequencies across a 72 dB range. Move the marker to inspect a moment without replaying the sound.</p>
+          </div>
+        </details>
         <div class="plots">
           <figure>
-            <figcaption>Waveform <span id="hz"></span></figcaption>
+            <figcaption>Graph waveform <span id="hz"></span></figcaption>
             <svg id="wave" viewBox="0 0 450 135" preserveAspectRatio="none" role="img" aria-label="Simulated waveform">
               <path d="M0 67.5H450 M112.5 0V135 M225 0V135 M337.5 0V135" stroke="#c5bdce"/>
               <polyline fill="none" stroke="#58326f" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
@@ -122,7 +153,7 @@
             <div class="ends"><span>0 ms</span><span id="duration"></span></div>
           </figure>
           <figure>
-            <figcaption>Spectrum <span id="count"></span></figcaption>
+            <figcaption>Graph spectrum <span id="count"></span></figcaption>
             <div id="spectrum" aria-label="Gain by frequency"></div>
             <div class="ends"><span>0 Hz</span><span id="upper"></span></div>
           </figure>

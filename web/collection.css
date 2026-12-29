@@ -37,7 +37,21 @@
 .play:hover,.play[aria-pressed=true]{background:var(--gold)}
 .play[aria-pressed=true]:before{clip-path:none;height:13px}
 .play:disabled{cursor:wait;background:#eee;color:#595959}
-#listen{width:100%;margin:0 0 20px}
+#audition{margin:0 0 20px;min-width:0}
+#audition.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px}
+#audition .play{width:100%}
+#comparison{grid-column:1/-1;min-width:0}
+#comparison label{display:flex;justify-content:space-between}
+#amount,#recording{color:var(--purple)}
+#comparison .ends{margin-top:-4px}
+#texture{height:44px}
+#mixHint,#format{font-size:15px;line-height:1.4;text-wrap:pretty}
+#mixHint{margin:10px 0}
+#graphOnly[aria-pressed=false]:not(:hover){background:white}
+.alternatives{display:grid;grid-template-columns:minmax(128px,1fr) auto;align-items:center;gap:18px}
+#recording{display:flex;min-height:44px;align-items:center;justify-content:center}
+#format{display:block;margin-top:10px;font-weight:500}
+.play[aria-busy=true]{cursor:progress}
 #profile{line-height:1.46}
 #profile:empty{display:none}
 #audioError{color:#75203a;padding:12px 0}
@@ -45,7 +59,10 @@
   #results li{grid-template-columns:112px minmax(0,1fr) 120px 88px 104px}
   .frequency{font-size:15px}
   .weights{display:none}
-  #listen{align-self:end}
+  #audition{align-self:end}
+  aside:has(.compare)>label:first-child,aside:has(.compare)>#free{grid-column:1;grid-row:1;align-self:start}
+  aside:has(.compare)>#free{grid-row:2}
+  #audition.compare{grid-column:2;grid-row:1/3;align-self:start}
   #profile{margin-top:14px}
   #families{gap:0 14px}
 }
@@ -66,3 +83,19 @@
   .total{min-height:56px}
   .back{min-height:52px;font-size:15px}
 }
+@media(max-width:620px){
+  #audition.compare{grid-template-columns:1fr 1fr;gap:14px}
+}
+
+#inspector p{font-size:15px;line-height:1.5;margin:0 0 16px;text-wrap:pretty}
+#measurement,#readout{color:var(--purple);font-weight:600}
+#timePlot{--scale:66px}
+.frequency-map{display:grid;grid-template-columns:calc(var(--scale) - 10px) minmax(0,1fr);gap:10px}
+.scale{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:14px}
+.image{position:relative;min-width:0;border:1px solid var(--ink);overflow:hidden}
+#spectrogram{display:block;width:100%;height:180px;cursor:crosshair;touch-action:manipulation}
+#cursor{position:absolute;top:0;bottom:0;width:2px;background:var(--gold);box-shadow:0 0 0 1px var(--ink);transform:translateX(-50%);pointer-events:none}
+#moment{height:44px;width:calc(100% - var(--scale) + 16px);margin-left:calc(var(--scale) - 8px)}
+#moment+.ends{margin:-5px 0 0 var(--scale)}
+#readout{display:block;margin:10px 0 5px}
+.plots figcaption{flex-wrap:wrap}

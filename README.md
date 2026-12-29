@@ -20,18 +20,37 @@ Try “water” or “vowel”. Sort by frequency to compare
 the three vowels at 154 Hz. Open a name to see its graph, change its inputs
 or download the source with its MIT notice.
 
-**Preview** synthesizes one short response locally. Some graphs describe peaks
-extracted from CC0 recordings. Open a study for its source, creator and licence.
-The lab also serves individually credited CC0 excerpts for comparison.
-It never requests microphone access. The list shows relative mode
+**Preview** renders one short sound locally, on request. For studies based on
+recordings, the hosted lab uses the credited CC0 excerpt to preserve changes
+in timbre, pitch, timing, dynamics and stereo position. It never requests
+microphone access. The list shows relative mode
 weights before applying a pluck. Its two guitar previews use 220 Hz and
 650 mm. Opening a guitar graph selects the configured twin when available.
 Other studies use their own starting frequency or 220 Hz for the tine.
 
-The lab draws the base response from the API. For studies with a
-`graph.meta.study` entry, the browser also applies its pitch sweep, pulse and
-filtered noise to the preview only. The base response, graph and instrument
-bank remain separate downloads. Free probes never enter a twin bank.
+### Compare a model and its source
+
+Open [Piccolo sustain](https://vibes-lab.madfam.io/#vsco-piccolo-sustain-g6-9509e21)
+or [Dog bark](https://vibes-lab.madfam.io/#fsd-bark-100032).
+
+- **Model** separates time-varying energy around the graph's peaks from the
+  rest of the recording. At the starting frequency and 100% texture the two
+  parts reconstruct the original. Turn **Texture** down to isolate the
+  resonances. Changing frequency changes speed and duration together, from
+  ¼× to 4×. The lab limits a preview to four seconds.
+- **Original** keeps the recorded pitch and timing. **Save WAV** downloads
+  the exact selected PCM with credits. Only the listening path adjusts gain,
+  tapers the edges and converts to the device rate.
+- **Graph only** synthesizes the compact modal approximation independently
+  of the recording. This also works without installing a media pack.
+- **Inspect preview frequencies over time** displays the last audition.
+  Select a moment with the time slider or tap the plot. The graph waveform,
+  spectrum and numeric table always describe the base response.
+
+The 32 original studies are simulations. Their graph parameters and study
+tags shape the excitation, including sustained air, contact noise and
+repeated impacts. They have no source recording. See the
+[rendering methods and verification steps](docs/listening.md).
 
 ## Run locally
 
@@ -97,7 +116,8 @@ serves this layer. Audio stays outside Git and outside instrument banks.
 3. Choose **Independent frequency** to try another excitation. At 220 Hz with
    a length of 224 mm, Finger pluck suppresses the even modes. Struck tine has
    no string length and works here independently of the guitar. **Save response**
-   exports the individual simulation as JSON.
+   exports the individual simulation and model settings as JSON. The graph,
+   response and instrument bank remain separate. Free probes never enter a twin bank.
 
 ### Local visual editing
 
@@ -149,7 +169,7 @@ export PYTHONPATH=vendor/spec/src
 .venv/bin/python stage.py
 .venv/bin/python -m unittest -q
 .venv/bin/python -m graph_census.cli projects --list --gate projects/graph-waiting.json
-node --test test_preview.cjs
+node --test test_preview.cjs test_spectral.cjs
 ```
 
 The [release check](stage.py) verifies the public licence notices, the compiled

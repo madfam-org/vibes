@@ -56,16 +56,22 @@ microphone, cookies or third-party requests.
 | Action | What travels with the download |
 | --- | --- |
 | Save graph | The reusable node definition, MIT notice and any source provenance. Tuning and fret choices stay external. |
-| Save response | One simulated result at the chosen inputs, with source credit where applicable. Independent frequency probes stay out of instrument banks. |
+| Save response | One simulated result at the chosen inputs and its preview settings. Recorded studies include attribution. Independent probes stay out of instrument banks. |
+| Save WAV | A recording’s selected frames at their native sample rate, bit depth and channel count. Source and dataset credits travel in the file. |
 | Export for Nuit.one | An `instrument.sound.v1` bank covering every compatible graph and every playable position on the configured twin at the chosen tuning. |
 
 Recording-based studies estimate spectral peaks and decay from an excerpt.
 Their reference is the lowest retained peak, which may differ from the
-physical fundamental. The browser synthesizes one preview at a time. The
-plots and mode table show the base response before preview noise, pulses
-or pitch sweeps. For recording-based graphs, the lab also offers the
-corresponding CC0 excerpt with its own source and creator credit. Each
-excerpt preserves the original sample values and channel layout.
+physical fundamental. The browser renders one preview at a time. The
+graph plots and mode table show the base response. The preview inspector
+shows the actual rendered signal over time.
+
+For recording-based graphs, compare the source-assisted model, the original
+CC0 excerpt at its recorded speed and the independent graph simulation.
+The texture control reveals energy around the graph's resonances. At full
+texture and reference frequency, the model uses all the recorded detail.
+The [listening method](docs/listening.md) distinguishes this reconstruction
+from predicting a sound from its compact graph alone.
 
 ## Brand Commitments
 

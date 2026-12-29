@@ -27,6 +27,9 @@ STATIC = {
     "/robots.txt": "text/plain; charset=utf-8",
     "/llms.txt": "text/plain; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
+    "/listen.js": "text/javascript; charset=utf-8",
+    "/listen-worker.js": "text/javascript; charset=utf-8",
+    "/spectral.js": "text/javascript; charset=utf-8",
     "/preview.js": "text/javascript; charset=utf-8",
     "/collection.js": "text/javascript; charset=utf-8",
     "/landing.css": "text/css; charset=utf-8",
@@ -193,8 +196,7 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         if path != "/ready":
             if not (landing or lab):
                 return send(421, {"error": "Unknown Vibes host."})
-            if landing and (path.startswith("/api/") or path in (
-                    "/app.js", "/preview.js", "/collection.js", "/collection.css")):
+            if landing and (path.startswith("/api/") or path.endswith(".js") or path == "/collection.css"):
                 return send(404, {"error": "Use the lab at https://vibes-lab.madfam.io/"})
             if lab and path == "/landing.css":
                 return send(404, {"error": "Not found."})

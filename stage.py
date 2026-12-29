@@ -39,7 +39,8 @@ def check(prepare_release: Path | None = None):
                  ROOT / "notices/amarante-OFL.txt", ROOT / "notices/figtree-OFL.txt",
                  ROOT / "web/index.html", ROOT / "web/style.css", ROOT / "web/app.js",
                  ROOT / "web/landing.html", ROOT / "web/landing.css", ROOT / "web/preview.js",
-                 ROOT / "web/collection.js", ROOT / "web/collection.css"):
+                 ROOT / "web/collection.js", ROOT / "web/collection.css",
+                 ROOT / "web/listen.js", ROOT / "web/listen-worker.js", ROOT / "web/spectral.js"):
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"missing release file {path.name}")
     notice = (COMMONS / "LICENSE").read_text().strip()
