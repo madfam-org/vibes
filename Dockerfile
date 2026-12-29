@@ -35,7 +35,8 @@ ENV VIBES_REVISION=${VIBES_REVISION}
 USER 65532:65532
 EXPOSE 8080
 # Give the worker a heartbeat while a request thread streams a large catalogue.
-CMD ["gunicorn", "--bind=0.0.0.0:8080", "--workers=2", "--worker-class=gthread", "--threads=3", "--preload", "server:create_app('projects','vendor/twins/fretted-neck-assembly/classical-650',prepared='release')"]
+# The image has a read-only root and no use for a local Gunicorn control socket.
+CMD ["gunicorn", "--bind=0.0.0.0:8080", "--workers=2", "--worker-class=gthread", "--threads=3", "--preload", "--no-control-socket", "server:create_app('projects','vendor/twins/fretted-neck-assembly/classical-650',prepared='release')"]
 
 # Comparison data is optional. Public builds can recreate it from reviewed CC0
 # inputs or use only the data directory of a previously verified image.
