@@ -109,3 +109,21 @@ test('cost and output remain bounded at parameter limits', () => {
     assert.throws(() => previewSamples(response, {}, invalid), /sample rate/);
   }
 });
+
+test('an authored gesture responds to excitation without changing graph-only playback', () => {
+  const steady = previewSamples(response, {}, rate);
+  const voice = {family:'voices',tags:['vowel'],duration_s:0.8};
+  const pressed = previewSamples(response, voice, rate, true);
+  const rain = previewSamples(response, {family:'nature',tags:['rain']}, rate, true);
+  const pluck = previewSamples(response, {family:'instruments',tags:['pluck']}, rate, true);
+  for (const signal of [pressed,rain,pluck]) {
+    check(signal,steady.length);
+    assert.notDeepEqual(signal,steady);
+  }
+  assert.deepEqual(steady,previewSamples(response,voice,rate));
+  assert.deepEqual(pressed,previewSamples(response,voice,rate,true));
+  const late = x => x.slice(9600,14400).reduce((a,n) => a+n*n,0);
+  assert(late(pressed)>late(steady)*100);
+  assert(late(rain)>late(steady));
+  assert.deepEqual(pluck.slice(320),steady.slice(320));
+});

@@ -54,7 +54,8 @@ class LabTest(unittest.TestCase):
             self.assertNotIn(b'/app.js', home)
             self.request("/landing.css", host=host)
             for path in ("/api/v1/complexes", "/api/v1/bank", "/app.js", "/collection.js",
-                         "/preview.js", "/landing.html", "/collection.css"):
+                         "/preview.js", "/landing.html", "/collection.css",
+                         "/listen.js", "/listen-worker.js", "/spectral.js"):
                 self.request(path, 404, host=host)
         for host in ("vibes-lab.madfam.io", "127.0.0.1:8080"):
             self.assertIn(b'/app.js', self.request("/", host=host))

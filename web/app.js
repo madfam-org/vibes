@@ -8,10 +8,13 @@ const hasGuitar = () => catalog.geometry?.slug === 'fretted-neck-assembly'
 const narrow = matchMedia('(max-width:620px)');
 let catalog, source, data, selected, pending, serial = 0;
 
-async function get(url) {
-  const res = await fetch(url);
+async function get(url, signal) {
+  const res = await fetch(url, {signal});
   const result = await res.json();
   if (!res.ok) throw Error(result.error || 'The lab could not read the sound complex.');
+  if (url === '/api/v1/complexes?view=index') {
+    result.excerpts = Number(res.headers.get('X-Vibes-Excerpts')) > 0;
+  }
   return result;
 }
 
@@ -48,8 +51,10 @@ function pickSource() {
       + (study.pulse_hz ? ' · '+study.pulse_hz+' Hz pulse' : '')
     : '';
   ui.input.options[0].disabled = !supported || !hasGuitar();
+  ui.input.closest('label').hidden = ui.input.options[0].disabled;
   if (ui.input.options[0].disabled) ui.input.value = 'free';
   ui.lengthField.hidden = !supported;
+  configureListening();
   selected = source.graph.nodes.find(node => node.type === 'resonate').id;
   changeInput();
 }
@@ -72,9 +77,10 @@ function valid(el) {
 
 async function refresh() {
   stopPreview();
+  clearInspection();
   const id = ++serial;
   clearTimeout(pending);
-  ui.listen.disabled = ui.export.disabled = true;
+  ui.graphOnly.disabled = ui.listen.disabled = ui.export.disabled = true;
   status();
   const params = new URLSearchParams({complex: source.slug});
   try {
@@ -98,6 +104,7 @@ async function refresh() {
         drawGraph();
         plot();
         ui.listen.disabled = ui.export.disabled = false;
+        listeningRange();
       } catch (err) {
         if (id === serial) fail(err);
       }
@@ -107,7 +114,7 @@ async function refresh() {
 function fail(err) {
   status(err.message || 'Could not read the frequency response.');
   document.querySelector('section').hidden = true;
-  ui.listen.disabled = ui.export.disabled = true;
+  ui.graphOnly.disabled = ui.listen.disabled = ui.export.disabled = true;
 }
 
 function describe(node) {
@@ -255,7 +262,7 @@ async function init() {
   ui.export.onclick = () => {
     if (isTwin()) location.href = '/api/v1/bank?reference_hz='+ui.reference.valueAsNumber;
     else download(source.slug+'.response.json',{complex:source.slug,status:'simulated',
-      provenance:source.graph.meta?.provenance,...data});
+      provenance:source.graph.meta?.provenance,preview:previewSettings(source,data),...data});
   };
   window.addEventListener('resize', () => {if (data && !ui.export.disabled) drawGraph()});
   collection();

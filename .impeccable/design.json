@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-29T01:23:47Z",
+  "generatedAt": "2026-12-29T02:03:35Z",
   "title": "Vibes design",
   "extensions": {
     "colorMeta": {
@@ -359,7 +359,7 @@
       "name": "Preview",
       "kind": "button",
       "refersTo": "button-preview",
-      "description": "Start a short simulation from the list. Only one preview plays at a time.",
+      "description": "Hear a model from the list or compare it with the credited original in a study. Only one preview plays at a time.",
       "html": "<button class=\"ds-preview\" type=\"button\" aria-pressed=\"false\">Preview</button>",
       "css": ".ds-preview{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:6px 10px;border:1.6px solid;border-radius:8px;color:var(--ink,#111);background:var(--lilac,#e9def1);cursor:pointer;font:700 16px/1.4 Figtree,sans-serif;font-variant-numeric:tabular-nums}.ds-preview:before{content:\"\";width:13px;height:15px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}.ds-preview:hover,.ds-preview[aria-pressed=true]{background:var(--gold,#eebc15)}.ds-preview[aria-pressed=true]:before{clip-path:none;height:13px}.ds-preview:disabled{background:#eee;color:#595959;cursor:wait}.ds-preview:focus-visible{outline:3px solid #1f63ad;outline-offset:3px}.ds-preview{width:124px}@media(max-width:960px){.ds-preview{width:112px}}@media(max-width:740px){.ds-preview{width:104px;font-size:15px;gap:7px}}"
     },

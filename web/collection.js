@@ -6,55 +6,6 @@ const studyOf = row => row.graph.meta?.study || {
   family:'instruments', hz:220, tags:row.excitation.role === 'string'
     ? ['guitar','string','pluck','fretboard'] : ['tine','metal','strike']
 };
-let context, active, audition = 0;
-function stopPreview() {
-  audition++;
-  if (active) {
-    active.node?.stop();
-    active.button.setAttribute('aria-pressed','false');
-    active.button.textContent = active.original;
-    active = null;
-  }
-  ui.audioError.hidden = true;
-}
-
-async function preview(button, row, resolved) {
-  const current = active?.button === button;
-  stopPreview();
-  if (current) return;
-  const token = audition;
-  const study = studyOf(row);
-  active = {button, original:button.textContent};
-  button.textContent = 'Stop';
-  button.setAttribute('aria-pressed','true');
-  try {
-    context ??= new AudioContext();
-    await context.resume();
-    if (token !== audition) return;
-    if (!resolved) {
-      const params = new URLSearchParams({complex:row.slug, frequency_hz:study.hz});
-      if (row.excitation.role === 'string') params.set('length_mm',650);
-      resolved = await get('/api/v1/response?' + params);
-    }
-    if (token !== audition) return;
-    const samples = previewSamples(resolved, study, context.sampleRate);
-    if (!samples.some(x => x !== 0)) throw new Error('No modes in the preview range. Try a different frequency.');
-    const buffer = context.createBuffer(1,samples.length,context.sampleRate);
-    buffer.copyToChannel(samples,0);
-    const node = context.createBufferSource();
-    node.buffer = buffer;
-    node.connect(context.destination);
-    node.onended = () => { if (token === audition) stopPreview(); };
-    node.start();
-    active.node = node;
-  } catch (error) {
-    if (token !== audition) return;
-    stopPreview();
-    ui.audioError.textContent = error.message || 'Audio unavailable. Check browser playback settings.';
-    ui.audioError.hidden = false;
-  }
-}
-
 function element(type, className, text) {
   const el = document.createElement(type);
   el.className = className;
@@ -176,7 +127,7 @@ function showCredit(row) {
     return a;
   };
   const recording = p.dataset ? 'Freesound recording '+p.id : p.library+' sample';
-  ui.credits.replaceChildren('Model based on ',link(recording,p.url),
+  ui.credits.replaceChildren(recorded(row) ? 'Original · ' : 'Model based on ',link(recording,p.url),
     ' by '+p.creator+' · ',link('CC0 recording',p.licence_url),' · MIT graph');
   if (p.dataset) {
     const d = p.dataset;
@@ -193,13 +144,17 @@ function showCredit(row) {
 let family, previous, lastLink, navigation = 0;
 async function openView() {
   stopPreview();
+  clearInspection();
   const request = ++navigation;
   ++serial;
   clearTimeout(pending);
   status();
   ui.credits.hidden = true;
-  ui.listen.disabled = ui.export.disabled = true;
+  ui.graphOnly.disabled = ui.listen.disabled = ui.export.disabled = true;
   const row = catalog.complexes.find(r => r.slug === location.hash.slice(1));
+  ui.tagline.textContent = row
+    ? recorded(row) ? 'Source-assisted model and original recording' : 'Simulation from a native graph'
+    : catalog.excerpts ? 'Open a study to compare its model and source' : 'Simulated previews · Source credits in each study';
   if (row && !previous) lastLink = document.activeElement;
   ui.library.hidden = Boolean(row);
   const lab = document.querySelector('.lab');
@@ -256,6 +211,14 @@ function collection() {
   ui.search.oninput = showResults;
   ui.clear.onclick = () => {family = 'all'; ui.search.value = ''; ui.origin.value = 'all'; showResults(); ui.search.focus();};
   ui.listen.onclick = () => preview(ui.listen,source,data);
+  ui.original.onclick = () => preview(ui.original,source,null,'original');
+  ui.inspector.ontoggle = inspectIfOpen;
+  ui.graphOnly.onclick = () => preview(ui.graphOnly,source,data,'graph');
+  ui.texture.oninput = () => {
+    stopPreview();
+    clearInspection();
+    ui.amount.value = ui.texture.value + '%';
+  };
   ui.browse.onclick = event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

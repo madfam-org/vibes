@@ -3,13 +3,15 @@
 [Vibes](https://vibes.madfam.io/) introduces the sound commons. Use the
 [vibration lab](https://vibes-lab.madfam.io/) to inspect a simulated response
 for an instrument part or an independent frequency. The lab hosts the
-read-only API. Browse the four sound families, preview a short simulated signal
-or select a study to inspect its graph. Source-based models include licence and
-creator details. Credited CC0 excerpts are available separately for comparison.
+read-only API. Browse the four sound families, preview a vibration and inspect
+its graph. For recorded studies compare a source-assisted model, the original
+CC0 excerpt and an independent graph simulation. Each original has its own
+creator and licence. Inspect the changing spectrum after any detail preview.
 
 - [Native graph catalogue](https://vibes-lab.madfam.io/api/v1/complexes)
 - [Compact search index](https://vibes-lab.madfam.io/api/v1/complexes?view=index)
 - [Example excerpt with credit and WAV link](https://vibes-lab.madfam.io/api/v1/excerpts?slug=fsd-bark-100032)
+- [Listening methods](https://github.com/madfam-org/vibes/blob/main/docs/listening.md)
 - [Recording sources and attribution](https://github.com/madfam-org/sound-hyperobjects/blob/main/NOTICE.md)
 - [Typed node vocabulary](https://vibes-lab.madfam.io/api/v1/nodes)
 - [Vibes source and API documentation](https://github.com/madfam-org/vibes)
