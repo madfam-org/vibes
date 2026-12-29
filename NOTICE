@@ -6,7 +6,10 @@ Documentation is licensed under MIT. See notices/MIT-docs.txt.
 The sound commons at projects/ is a separate MIT-licensed work.
 CC0 sources include VSCO 2 Community Edition and Freesound. The FSD50K
 selection and annotations retain their CC BY 4.0 attribution. See the
-per-graph credits and projects/NOTICE.md. No recordings are distributed.
+per-graph credits and projects/NOTICE.md. The lab serves selected CC0
+excerpts outside Git. Each WAV contains its own attribution and links.
+The original samples retain their native PCM values. Vibes selects a
+frame interval and replaces the container metadata with source credits.
 The guitar twin retains its CERN-OHL-W-2.0 notice and licence in vendor/twins/.
 The shared specification is Apache-2.0. The Amarante and Figtree fonts
 are provided under the SIL Open Font License 1.1 in notices/.

@@ -8,6 +8,8 @@ from pathlib import Path
 from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import build_bank, catalog
 
+from excerpts import Excerpts
+
 ROOT = Path(__file__).resolve().parent
 COMMONS = ROOT / "projects"
 PACK = ROOT / "vendor/twins/fretted-neck-assembly/classical-650"
@@ -42,6 +44,8 @@ def check(prepare_release: Path | None = None):
             raise ValueError(f"missing release file {path.name}")
     notice = (COMMONS / "LICENSE").read_text().strip()
     sources = catalog(COMMONS)
+    if os.environ.get("VIBES_EXCERPTS"):
+        Excerpts(Path(os.environ["VIBES_EXCERPTS"]), COMMONS).check(sources)
     for source in sources:
         meta = source["graph"].get("meta", {})
         if (source["licence"] != "MIT" or meta.get("licence") != "MIT"

@@ -1,5 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
+FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 AS base
+
+# Only the build reads upstream sources. Keep the verified pack independent
+# of the application revision so a UI edit reuses this layer.
+FROM base AS capture
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY projects/ projects/
+COPY capture.py excerpts.sha256 ./
+RUN python -B capture.py /excerpts --fetch
+
+FROM base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/vendor/spec/src
 WORKDIR /app
 COPY requirements.txt ./
@@ -10,7 +21,9 @@ COPY vendor/twins/ vendor/twins/
 COPY projects/ projects/
 COPY web/ web/
 COPY notices/ notices/
-COPY LICENSE NOTICE server.py stage.py ./
+COPY LICENSE NOTICE server.py stage.py excerpts.py excerpts.sha256 ./
+COPY --from=capture /excerpts/ /excerpts/
+ENV VIBES_EXCERPTS=/excerpts
 RUN mkdir release && chown 65532:65532 release
 ARG VIBES_REVISION
 ENV VIBES_REVISION=${VIBES_REVISION}

@@ -63,7 +63,9 @@ Recording-based studies estimate spectral peaks and decay from an excerpt.
 Their reference is the lowest retained peak, which may differ from the
 physical fundamental. The browser synthesizes one preview at a time. The
 plots and mode table show the base response before preview noise, pulses
-or pitch sweeps. Vibes serves no original recordings.
+or pitch sweeps. For recording-based graphs, the lab also offers the
+corresponding CC0 excerpt with its own source and creator credit. Each
+excerpt preserves the original sample values and channel layout.
 
 ## Brand Commitments
 

@@ -18,6 +18,8 @@ from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import build_bank, catalog, response
 from hyperobjects_sound.graph import SOUND_PACK
 
+from excerpts import Excerpts, PREFIX
+
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {
     "/index.html": "text/html; charset=utf-8",
@@ -113,6 +115,8 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
     released = bool(re.fullmatch(r"[0-9a-f]{40}", revision))
     prepared = Path(prepared) if released and prepared is not None else None
     bank_root = prepared / "bank" if prepared else root
+    directory = os.environ.get("VIBES_EXCERPTS")
+    excerpts = Excerpts(Path(directory), root) if directory else None
 
     # Release inputs are immutable. Keep local edits visible without a restart.
     @lru_cache(maxsize=8 if released else 0)
@@ -160,12 +164,12 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         path = environ.get("PATH_INFO", "/")
         raw = environ.get("QUERY_STRING", "")
 
-        def send(status, content, mime=JSON, extra=()):
+        def send(status, content, mime=JSON, extra=(), cache="no-store, no-transform"):
             body = content if isinstance(content, bytes) else canonical_json(content) + b"\n"
             start_response(f"{status} {HTTPStatus(status).phrase}", [
                 ("Content-Type", mime),
                 ("Content-Length", str(len(body))),
-                ("Cache-Control", "no-store, no-transform"),
+                ("Cache-Control", cache),
                 ("Content-Security-Policy", ("default-src 'self'; base-uri 'none'; "
                  "frame-ancestors 'none'; object-src 'none'; form-action 'none'")),
                 ("Referrer-Policy", "no-referrer"),
@@ -195,6 +199,24 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
             if lab and path == "/landing.css":
                 return send(404, {"error": "Not found."})
         try:
+            if path == PREFIX:
+                params = _query(raw, "slug")
+                if "slug" not in params:
+                    raise BadQuery("Supply the graph slug.")
+                slug = params["slug"]
+                if not excerpts or slug not in excerpts.items:
+                    return send(404, {"error": "No original excerpt for this graph."})
+                return send(200, excerpts.describe(slug, sources()[slug]))
+            if path.startswith(PREFIX + "/"):
+                _query(raw)
+                match = re.fullmatch(r"([0-9a-f]{64})\.wav", path[len(PREFIX) + 1:])
+                slug = excerpts.by_id.get(match[1]) if excerpts and match else None
+                if not slug:
+                    return send(404, {"error": "Unknown excerpt."})
+                return send(200, excerpts.audio(slug), "audio/wav", [
+                    ("Link", f'<{PREFIX}?slug={slug}>; rel="describedby"'),
+                    ("Content-Disposition", f'inline; filename="{slug}.wav"'),
+                ], cache="public, max-age=31536000, immutable, no-transform")
             if path == "/api/v1/nodes":
                 _query(raw)
                 return send(200, export_catalogue(SOUND_PACK))
@@ -227,7 +249,9 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                     if source is None:
                         return send(404, {"error": "Unknown sound complex."})
                     return send(200, source)
-                return send(200, catalogue_bytes("view" in params))
+                count = len(excerpts.items) if excerpts else 0
+                return send(200, catalogue_bytes("view" in params),
+                            extra=[("X-Vibes-Excerpts", str(count))])
         except BadQuery as exc:
             return send(400, {"error": str(exc)})
         except (OSError, ValueError, OverflowError, RecursionError):

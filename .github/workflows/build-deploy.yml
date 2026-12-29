@@ -36,12 +36,13 @@ jobs:
       image_prefix: ghcr.io/madfam-org/vibes
       kustomization_path: infra/k8s/production
       checkout_submodules: 'true'
+      build_runner: ubuntu-24.04
       services: |
         [
           {
             "name": "vibes",
             "dockerfile": "Dockerfile",
-            "paths": "projects Dockerfile server.py stage.py web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
+            "paths": "projects Dockerfile server.py stage.py capture.py excerpts.py excerpts.sha256 web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
             "build_args": "VIBES_REVISION=${{ github.sha }}"
           }
         ]
