@@ -1,6 +1,7 @@
 """Exercise the WSGI app with the local commons, without a network or audio device."""
 
 import json
+import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,6 +14,7 @@ from hyperobjects_sound import build_bank, catalog, response
 from hyperobjects_sound.graph import SOUND_PACK
 
 import server
+import stage
 
 LAB = Path(__file__).resolve().parent
 ROOT = LAB / "projects"
@@ -92,6 +94,94 @@ class LabTest(unittest.TestCase):
         self.assertEqual(set(positions[0]), {"target", "note", "length_mm", "node"})
         self.assertEqual(positions[-1]["target"]["fret"], "fingerboard/fret_19")
 
+    @patch.dict("os.environ", {"VIBES_REVISION": "b" * 40})
+    def test_index_and_detail_match_the_original_catalogue(self):
+        self.app = server.create_app(ROOT, PACK)
+        url = "/api/v1/complexes"
+        full = json.loads(self.request(url))
+        index = json.loads(self.request(url + "?view=index"))
+        rows = full.pop("complexes")
+        compact = index.pop("complexes")
+        self.assertEqual(full, index)
+        self.assertEqual([row["slug"] for row in rows], [row["slug"] for row in compact])
+        for row, item in zip(rows, compact):
+            self.assertEqual(set(item), {"slug", "name", "excitation", "modes", "graph"})
+            self.assertEqual(item["modes"], [{"gain": mode["gain"]} for mode in row["modes"]])
+            self.assertEqual(set(item["graph"]), {"meta"})
+            meta = item["graph"]["meta"]
+            self.assertEqual(meta.get("study"), row["graph"]["meta"].get("study"))
+            self.assertLessEqual(meta.keys(), {"study", "provenance"})
+            credit = row["graph"]["meta"].get("provenance")
+            if credit:
+                self.assertEqual(meta["provenance"], {k: credit[k] for k in ("library", "creator", "licence")})
+            else:
+                self.assertNotIn("provenance", meta)
+        for slug in ("warbler-call", "finger-pluck", "fsd-bark-100032", "vsco-piccolo-sustain-g6-9509e21"):
+            row = next(s for s in rows if s["slug"] == slug)
+            self.assertEqual(json.loads(self.request(url + "?slug=" + slug)), row)
+        self.request(url + "?slug=unknown", 404)
+        self.request(url + "?slug=../projects", 404)
+        for query in ("view=bad", "view=", "slug=", "view=index&slug=warbler-call",
+                      "slug=x&slug=y", "view=index&view=index"):
+            self.request(url + "?" + query, 400)
+
+    @patch.dict("os.environ", {"VIBES_REVISION": ""})
+    def test_local_edits_invalidate_sources_and_keep_provenance_in_detail(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            study = root / "warbler-call"
+            study.mkdir()
+            for name in ("project.json", "sound.graph.json"):
+                shutil.copyfile(ROOT / study.name / name, study / name)
+            self.app = server.create_app(root)
+            url = "/api/v1/complexes?slug=warbler-call"
+            with patch.object(server, "catalog", wraps=catalog) as read:
+                self.request(url)
+                self.request("/api/v1/complexes?view=index")
+                self.assertEqual(read.call_count, 1)
+                graph = study / "sound.graph.json"
+                value = json.loads(graph.read_bytes())
+                credit = {"library": "Library", "creator": "Source", "licence": "CC0-1.0"}
+                proof = {**credit, "source_url": "https://example.org/source"}
+                value["meta"]["provenance"] = proof
+                graph.write_bytes(canonical_json(value))
+                info = json.loads(self.request("/api/v1/complexes?view=index"))
+                self.assertEqual(info["complexes"][0]["graph"]["meta"]["provenance"], credit)
+                self.assertEqual(json.loads(self.request(url))["graph"]["meta"]["provenance"], proof)
+                self.assertEqual(read.call_count, 2)
+                (study / "project.json").unlink()
+                self.request(url, 503)
+
+    @patch.dict("os.environ", {"VIBES_REVISION": "c" * 40})
+    def test_prepared_release_reads_once_and_tunes_only_compatible_graphs(self):
+        with TemporaryDirectory() as folder:
+            prepared = Path(folder)
+            stage.check(prepared)
+            bank_root = prepared / "bank"
+            self.assertEqual({p.name for p in bank_root.iterdir()}, {"finger-pluck", "bridge-pluck"})
+            expected = build_bank(ROOT, PACK, reference_hz=432)
+            with (
+                patch.object(server, "catalog", side_effect=AssertionError("unexpected reparse")),
+                patch.object(server, "build_bank", wraps=build_bank) as compile_bank,
+            ):
+                self.app = server.create_app(ROOT, PACK, prepared=prepared)
+                self.request("/ready")
+                self.request("/api/v1/complexes?view=index")
+                self.request("/api/v1/bank?reference_hz=440")
+                self.request("/api/v1/bank")
+                full = json.loads(self.request("/api/v1/complexes"))
+                self.assertEqual(full["complexes"], catalog(ROOT))
+                self.request("/api/v1/complexes?slug=warbler-call")
+                data = self.request("/api/v1/bank?reference_hz=432")
+                self.assertEqual(data, canonical_json(expected) + b"\n")
+                self.assertEqual(compile_bank.call_count, 2)
+                self.assertTrue(all(c.args[0] == bank_root for c in compile_bank.call_args_list))
+            with (
+                patch.dict("os.environ", {"VIBES_REVISION": "d" * 40}),
+                self.assertRaisesRegex(ValueError, "prepared for this release"),
+            ):
+                server.create_app(ROOT, PACK, prepared=prepared)
+
     def test_node_catalogue_round_trips_through_the_shared_graph_core(self):
         url = json.loads(self.request("/api/v1/complexes"))["nodes"]
         nodes = json.loads(self.request(url))
@@ -120,6 +210,7 @@ class LabTest(unittest.TestCase):
                 url += f"&length_mm={length}"
             self.assertEqual(json.loads(self.request(url)), response(sources[slug], 220, length))
 
+    @patch.dict("os.environ", {"VIBES_REVISION": "e" * 40})
     def test_every_family_can_be_previewed_without_a_twin(self):
         self.app = server.create_app(ROOT)
         sources = json.loads(self.request("/api/v1/complexes"))["complexes"]

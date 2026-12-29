@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 import re
@@ -64,9 +65,9 @@ def _number(params: dict, name: str) -> float:
     raise BadQuery(f"Supply a finite number for {name}.")
 
 
-def _inspect(sources: list[dict], raw: str) -> dict:
+def _inspect(sources: dict[str, dict], raw: str) -> dict:
     params = _query(raw, "complex", "frequency_hz", "length_mm")
-    source = next((s for s in sources if s["slug"] == params.get("complex")), None)
+    source = sources.get(params.get("complex"))
     if source is None:
         raise BadQuery("Choose a complex from /api/v1/complexes.")
     hz = _number(params, "frequency_hz")
@@ -77,21 +78,82 @@ def _inspect(sources: list[dict], raw: str) -> dict:
         raise BadQuery(str(exc)) from exc
 
 
-def create_app(root: Path, pack: Path | None = None):
+def _index_row(source: dict) -> dict:
+    """Keep the search list small. Detail requests carry the full source and evidence."""
+    meta = source["graph"].get("meta", {})
+    summary = {"study": meta["study"]} if "study" in meta else {}
+    provenance = meta.get("provenance")
+    if isinstance(provenance, dict):
+        summary["provenance"] = {key: provenance[key] for key in ("library", "creator", "licence")
+                                 if key in provenance}
+    return {
+        "slug": source["slug"], "name": source["name"], "excitation": source["excitation"],
+        "modes": [{"gain": mode["gain"]} for mode in source["modes"]],
+        "graph": {"meta": summary},
+    }
+
+
+def _source_stamp(root: Path) -> tuple:
+    """Watch both halves of every local cartridge without recompiling on each slider input."""
+    folders = [root] if (root / "project.json").is_file() else sorted(
+        child for child in root.iterdir()
+        if child.is_dir() and not child.name.startswith(".") and child.name != "docs"
+    )
+    return tuple((folder.name, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+                 for folder in folders
+                 for stat in (folder.lstat(), (folder / "project.json").lstat(),
+                              (folder / "sound.graph.json").lstat()))
+
+
+def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = None):
     """WSGI factory. Only the operator selects the local source directories."""
     root = Path(root)
     pack = Path(pack) if pack is not None else None
     revision = os.environ.get("VIBES_REVISION", "")
     released = bool(re.fullmatch(r"[0-9a-f]{40}", revision))
+    prepared = Path(prepared) if released and prepared is not None else None
+    bank_root = prepared / "bank" if prepared else root
 
     # Release inputs are immutable. Keep local edits visible without a restart.
     @lru_cache(maxsize=8 if released else 0)
-    def instrument(reference_hz=440):
-        return build_bank(root, pack, reference_hz=reference_hz)
+    def instrument(reference_hz: float):
+        return build_bank(bank_root, pack, reference_hz=reference_hz)
 
-    @lru_cache(maxsize=1 if released else 0)
+    @lru_cache(maxsize=1)
+    def read_sources(stamp):
+        if prepared:
+            snapshot = json.loads((prepared / "sources.json").read_bytes())
+            if snapshot["revision"] != revision or not snapshot["sources"]:
+                raise ValueError("Expected a catalogue prepared for this release.")
+            rows = snapshot["sources"]
+        else:
+            rows = catalog(root)
+        return {row["slug"]: row for row in rows}
+
     def sources():
-        return catalog(root)
+        return read_sources(None if released else _source_stamp(root))
+
+    @lru_cache(maxsize=2 if released else 0)
+    def catalogue_bytes(compact: bool) -> bytes:
+        rows = sources().values()
+        bank = instrument(440.0) if pack is not None else None
+        positions = {}
+        if bank is not None:
+            fields = ("target", "note", "length_mm", "node")
+            for item in bank["complexes"]:
+                for voice in item["voices"]:
+                    key = canonical_json(voice["target"])
+                    positions[key] = {k: voice[k] for k in fields if k in voice}
+        return canonical_json({
+            "complexes": [_index_row(row) for row in rows] if compact else list(rows),
+            "nodes": "/api/v1/nodes", "geometry": bank["geometry"] if bank else None,
+            "targets": list(positions.values()),
+        }) + b"\n"
+
+    if prepared:
+        # Gunicorn preloads these immutable responses before forking its workers.
+        catalogue_bytes(True)
+        catalogue_bytes(False)
 
     def app(environ, start_response):
         method = environ.get("REQUEST_METHOD")
@@ -99,7 +161,7 @@ def create_app(root: Path, pack: Path | None = None):
         raw = environ.get("QUERY_STRING", "")
 
         def send(status, content, mime=JSON, extra=()):
-            body = canonical_json(content) + b"\n" if mime == JSON else content
+            body = content if isinstance(content, bytes) else canonical_json(content) + b"\n"
             start_response(f"{status} {HTTPStatus(status).phrase}", [
                 ("Content-Type", mime),
                 ("Content-Length", str(len(body))),
@@ -140,7 +202,7 @@ def create_app(root: Path, pack: Path | None = None):
                 return send(200, _inspect(sources(), raw))
             if path == "/api/v1/bank":
                 params = _query(raw, "reference_hz")
-                hz = _number(params, "reference_hz") if params else 440
+                hz = _number(params, "reference_hz") if params else 440.0
                 if not 400 <= hz <= 480:
                     raise BadQuery("reference_hz must be between 400 and 480.")
                 if pack is None:
@@ -149,23 +211,23 @@ def create_app(root: Path, pack: Path | None = None):
                 return send(200, bank, extra=[
                     ("Content-Disposition", 'attachment; filename="instrument.sound.json"'),
                 ])
-            if path in ("/ready", "/api/v1/complexes"):
+            if path == "/ready":
                 _query(raw)
-                bank = instrument() if pack is not None else None
-                if path == "/ready":
-                    if bank is None:
-                        sources()
-                    return send(200, {"status": "ready"})
-                positions = {}
-                if bank is not None:
-                    fields = ("target", "note", "length_mm", "node")
-                    for item in bank["complexes"]:
-                        for voice in item["voices"]:
-                            key = canonical_json(voice["target"])
-                            positions[key] = {k: voice[k] for k in fields if k in voice}
-                return send(200, {"complexes": sources(), "nodes": "/api/v1/nodes",
-                                  "geometry": bank["geometry"] if bank else None,
-                                  "targets": list(positions.values())})
+                if pack is not None:
+                    instrument(440.0)
+                else:
+                    sources()
+                return send(200, {"status": "ready"})
+            if path == "/api/v1/complexes":
+                params = _query(raw, "view", "slug")
+                if "view" in params and params != {"view": "index"}:
+                    raise BadQuery("Use view=index or slug=<name> separately.")
+                if "slug" in params:
+                    source = sources().get(params["slug"])
+                    if source is None:
+                        return send(404, {"error": "Unknown sound complex."})
+                    return send(200, source)
+                return send(200, catalogue_bytes("view" in params))
         except BadQuery as exc:
             return send(400, {"error": str(exc)})
         except (OSError, ValueError, OverflowError, RecursionError):

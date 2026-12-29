@@ -11,9 +11,10 @@ COPY projects/ projects/
 COPY web/ web/
 COPY notices/ notices/
 COPY LICENSE NOTICE server.py stage.py ./
+RUN mkdir release && chown 65532:65532 release
 ARG VIBES_REVISION
 ENV VIBES_REVISION=${VIBES_REVISION}
 USER 65532:65532
-RUN python stage.py
+RUN python stage.py --prepare-release release
 EXPOSE 8080
-CMD ["gunicorn", "--bind=0.0.0.0:8080", "--workers=2", "--preload", "server:create_app('projects','vendor/twins/fretted-neck-assembly/classical-650')"]
+CMD ["gunicorn", "--bind=0.0.0.0:8080", "--workers=2", "--preload", "server:create_app('projects','vendor/twins/fretted-neck-assembly/classical-650',prepared='release')"]

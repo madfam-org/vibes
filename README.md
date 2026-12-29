@@ -12,12 +12,17 @@ Choose [instruments](https://vibes-lab.madfam.io/?family=instruments),
 [nature](https://vibes-lab.madfam.io/?family=nature),
 [human voices](https://vibes-lab.madfam.io/?family=voices) or
 [animals](https://vibes-lab.madfam.io/?family=animals). Search by an English or
-Spanish name or by tag. Try “water” or “vowel”. Sort by frequency to compare
+Spanish name, creator or tag. Filter by source to compare
+[VSCO 2 CE](https://vibes-lab.madfam.io/?source=vsco),
+[Freesound via FSD50K](https://vibes-lab.madfam.io/?source=fsd) or
+[hand-authored studies](https://vibes-lab.madfam.io/?source=original).
+Try “water” or “vowel”. Sort by frequency to compare
 the three vowels at 154 Hz. Open a name to see its graph, change its inputs
 or download the source with its MIT notice.
 
-**Preview** plays one short synthesized response. No samples, recordings,
-personal voices or microphone are involved. The list shows relative mode
+**Preview** synthesizes one short response locally. Some graphs describe peaks
+extracted from CC0 recordings. Open a study for its source, creator and licence.
+The application serves no raw audio or microphone input. The list shows relative mode
 weights before applying a pluck. Its two guitar previews use 220 Hz and
 650 mm. Opening a guitar graph selects the configured twin when available.
 Other studies use their own starting frequency or 220 Hz for the tine.
@@ -78,6 +83,8 @@ as `ho-sound`.
 | Path | Response |
 | --- | --- |
 | `/api/v1/complexes` | Source graphs, compiled parameters, geometry provenance and named positions |
+| `/api/v1/complexes?view=index` | Compact search index and mode weights without full graphs |
+| `/api/v1/complexes?slug=fsd-bark-100032` | One complete graph, upstream rights and analysis settings |
 | `/api/v1/nodes` | Native graph vocabulary with typed input sockets, outputs and parameter kinds |
 | `/api/v1/response?complex=finger-pluck&frequency_hz=220&length_mm=650` | Fundamental, attack and surviving modes with gain and decay |
 | `/api/v1/response?complex=reed-tine&frequency_hz=220` | Independent strike response |
@@ -101,7 +108,9 @@ node --test test_preview.cjs
 ```
 
 The [release check](stage.py) verifies the public licence notices, the compiled
-sound graphs and every guitar position. A release builds from the repository
+sound graphs and every guitar position. The image prepares the full catalogue
+once and verifies an instrument-only input directory against the complete bank.
+The service checks the snapshot revision before loading it. A release builds from the repository
 root with both submodules checked out. The [manual workflow](.github/workflows/build-deploy.yml)
 checks the main revision, signs the image and records its digest. The
 [Enclii manifest](enclii.yaml) assigns both hosts to the same `vibes` service.
@@ -115,6 +124,8 @@ returned by `/health`, check `/ready` and compare the lab's bank to
 [AGPL-3.0-only](LICENSE) covers the platform and [MIT](notices/MIT-docs.txt)
 covers the documentation. The MIT graphs, Apache-2.0 reader, geometry and
 fonts retain the terms listed in [NOTICE](NOTICE).
+The [sound commons notice](https://github.com/madfam-org/sound-hyperobjects/blob/main/NOTICE.md)
+documents the CC0 source files and the separate CC BY 4.0 FSD50K attribution.
 
 Boundary — [public ecosystem contracts](https://github.com/madfam-org/solarpunk-foundry).
 This repository contains no credentials or operational records.

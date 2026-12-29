@@ -19,6 +19,8 @@
 !projects/*/sound.graph.json
 !projects/LICENSE
 !projects/NOTICE.md
+!projects/docs/licences/
+!projects/docs/licences/*.txt
 !LICENSE
 !NOTICE
 **/.git

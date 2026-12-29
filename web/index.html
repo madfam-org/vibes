@@ -27,17 +27,26 @@
   <main class="wrap">
     <div class="headline">
       <h1 tabindex="-1" id="title">Vibration lab</h1>
-      <p>Simulations · No recordings or measurements</p>
+      <p>Simulated previews · Source credits in each study</p>
     </div>
     <p id="status" role="status">Loading sound complexes…</p>
     <p id="audioError" role="status" hidden></p>
     <div id="library" hidden>
       <div class="tools">
         <label class="search">Find a sound
-          <input type="search" id="search" placeholder="Try “rain”, “guitar” or “vowel”" maxlength="120" autocomplete="off">
+          <input type="search" id="search" placeholder="Try “rain”, “guitar” or a creator" maxlength="120" autocomplete="off">
+        </label>
+        <label>Source
+          <select id="origin">
+            <option value="all">All sources</option>
+            <option value="vsco">VSCO 2 CE</option>
+            <option value="fsd">Freesound · FSD50K</option>
+            <option value="original">Original studies</option>
+          </select>
         </label>
         <label>Sort by
           <select id="sort">
+            <option value="browse">Variety</option>
             <option value="name">Name</option>
             <option value="low">Lowest frequency</option>
             <option value="high">Highest frequency</option>
@@ -52,11 +61,13 @@
       </div>
       <p id="empty" hidden>Try another name, tag or sound family.</p>
       <ul id="results" aria-label="Sound studies"></ul>
+      <button type="button" id="more" hidden>Show more</button>
     </div>
     <div class="back" hidden id="back">
       <a id="browse" href="/">Browse all sounds</a>
       <a id="sourceLink" href="https://github.com/madfam-org/sound-hyperobjects">Study notes</a>
     </div>
+    <div id="credits" hidden></div>
     <div class="lab" hidden>
       <aside>
         <label>Sound complex<select id="source"></select></label>
