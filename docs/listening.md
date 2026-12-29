@@ -14,13 +14,24 @@ Vibes gives short, single previews.
 | Modal probe | The graph’s compact fixed-frequency response | Each mode follows the drive, gain and estimated decay. |
 | Source mix | The recording and the graph’s modal bands | Speed and pitch change together. Source texture controls the remaining energy. |
 
-Try [the piccolo](https://vibes-lab.madfam.io/#vsco-piccolo-sustain-g6-9509e21).
-Lower **Noise bands** and play **Graph** again. Try the same experiment with
-**Attacks** on [a bark](https://vibes-lab.madfam.io/#fsd-bark-100032).
-Reset the inputs before comparing the graph with **Original**. Listen for
-how quickly the sound starts and how the harmonics change. Then open
-**Compare methods** to hear the smaller **Modal probe**. The modal plots
-and table describe that base response.
+### Hear what each layer contributes
+
+Play **Graph** at the reference drive. Move one slider to 0%, leave the
+other two at 100% and play again. Choose **Reset inputs** to restore the
+published sound. All three experiments work without the comparison pack.
+
+| Study | Slider | Listen for |
+| --- | --- | --- |
+| [Raindrop 351623](https://vibes-lab.madfam.io/#fsd-raindrop-351623) | Fast detail | The quick change in pitch and tone around the impact. |
+| [Fire 125325](https://vibes-lab.madfam.io/#fsd-fire-125325) | Attacks | The short bursts within the crackle. |
+| [Purr 262308](https://vibes-lab.madfam.io/#fsd-purr-262308) | Noise bands | The texture above the low pulses. |
+
+Try **Fast detail** and **Attacks** separately on the
+[cymbal crash](https://vibes-lab.madfam.io/#vsco-crash-mf-a-32bdfa9).
+Compare the initial strike and the decay. Open **Compare methods** to
+hear the **Modal probe**. The modal plots and table describe that base
+response. For a comparison with the recording, reset the inputs and
+choose **Original** when available.
 
 ## Independent graph synthesis
 
@@ -52,6 +63,36 @@ contains the readable source, local fonts and notices. Its content policy
 blocks network access. A saved player remembers the frequency and vibrating
 length of a plucked string. Opening a raw graph uses its own reference or
 the lab defaults of 220 Hz for a tine or pluck and 650 mm for a string.
+
+Open **Adjust the sound** to change the drive and, on a fitted graph,
+the three layer levels. Each slider starts at 100% of the value in the
+file. Saving a second edit keeps the previous trim and applies the new
+one to it. **Reset to file settings** restores the drive and levels from the opened file.
+**Save WAV** renders the current settings. The [local command](../README.md#hear-the-graph-and-compare-it-with-the-original)
+can also put multiple graphs into a single HTML player.
+
+A disabled slider shows why it cannot change the sound. **No events**
+means that the graph stores no separate attack bursts. The onset is
+still present in the other layers. **At −96 dB** means the saved file
+already uses the minimum gain. Open the original graph to restore it.
+
+### Follow a sound into its graph
+
+In **Signal graph**, select one of the five time-varying nodes and open
+**Read stored values**. In a downloaded player, open **Inspect stored
+layer values** and choose a layer. The cursor works before playback.
+Move it with the arrow keys or drag it. When you change layers, the
+cursor moves to the closest available frame. The attacks layer skips
+times without a stored event.
+
+Both oscillator banks and the attacks show frequency, level and phase.
+The noise table gives 48 frequency ranges, their levels and, in stereo,
+their left/right coherence. The contour shows sample ranges and target
+RMS. A frame time marks its center. Some windows start before the sound
+or end after it. Values describe the stored controls at the reference
+drive, before applying the sliders. To see how the combined signal
+changes, play it and open **Inspect preview frequencies over time** in
+the lab.
 
 ### Levels and export
 
@@ -135,6 +176,26 @@ arrivals for droplets and rumbling sounds. The same inputs always produce
 the same preview. These are design choices inspired by the excitation.
 The lab makes no measurement claim about an actual string, body or voice.
 
+## Read the graph before playing it
+
+Select **Steady tones** in the signal graph and expand **Read stored
+values**. The slider steps through overlapping analysis frames. A tone
+has one frequency and a level and phase for each channel. Its contribution
+also depends on the resonator, neighboring frames, layer edits and level
+contour. A stored level in dB describes a model coefficient. It says
+nothing about sound pressure at the listener.
+
+Move to **Fast detail** or **Attacks** to compare shorter time scales.
+The cursor follows the nearest frame center. Attacks skip empty frames.
+Some windows overlap the start or end, so their centers can lie just
+outside the interval. **Noise bands** reports frequency ranges and levels
+for 48 bands. For stereo, a coefficient from −1 to 1 describes how much
+the channels oppose or follow each other. **Dynamics** shows the shared
+level and the RMS target after applying the attack ramp.
+
+These values come directly from the graph at its reference drive. The
+cursor and layer selection never request media or trigger playback.
+
 ## Read the inspector
 
 After a preview, open **Inspect preview frequencies over time**. The
@@ -153,6 +214,12 @@ cursor.
 
 ## Fidelity of the fitted graphs
 
+Open **How close is the graph to the recording?** to see the result for
+one [study](https://vibes-lab.madfam.io/#fsd-bark-100032). This reads
+[saved measurements](https://vibes-lab.madfam.io/api/v1/fidelity?slug=fsd-bark-100032)
+without playing or requesting audio. The report describes the published
+graph. Moving a slider changes the preview and leaves this report alone.
+
 We measured the same 1,127 intervals used for calibration. The two
 renderers received the graph controls or the old modal response, with
 no recording location or samples. Only after both renders finished did
@@ -161,11 +228,11 @@ rendered at its reference frequency with default layer gains.
 
 | Family | Intervals | Modal spectral error | Graph spectral error |
 | --- | ---: | ---: | ---: |
-| Instruments | 500 | 0.7005 | 0.0221 |
-| Nature | 250 | 1.0923 | 0.0469 |
-| Animals | 250 | 1.1297 | 0.0361 |
-| Voices | 127 | 1.1854 | 0.0468 |
-| All | 1,127 | 0.9373 | 0.0335 |
+| Instruments | 500 | 0.7005 | 0.0160 |
+| Nature | 250 | 1.0923 | 0.0250 |
+| Animals | 250 | 1.1297 | 0.0218 |
+| Voices | 127 | 1.1854 | 0.0236 |
+| All | 1,127 | 0.9373 | 0.0202 |
 
 For each method, align the starts and use the reference duration and
 channel count. The mono modal response may need duplication, zero padding
@@ -178,20 +245,91 @@ reference magnitudes. Average the three ratios, then average across
 intervals with equal weight. Zero means equal magnitudes. Errors may
 exceed one.
 
-Every fitted graph reduced that error. Mean error fell by 96.4%.
-The median graph error was 0.0278 and the 95th percentile was 0.0793.
-Across the collection, the weighted absolute level difference in 64 mel
-bands fell from 12.88 to 0.18 dB.
-For the 500 stereo intervals the mean absolute error in interchannel
-cosine similarity fell from 0.5183 to 0.0008.
+We also compare how energy is distributed in time and frequency.
+
+- **Band level error** averages absolute level differences in 64 triangular
+  mel bands from 20 Hz to 20 kHz. Weight each frame and band by the
+  reference magnitude. Use a floor 60 dB below the largest reference
+  magnitude when taking the logarithm.
+- **Energy timing** is the area between the cumulative fractions of energy
+  in the two signals, expressed in milliseconds. Moving an entire sound
+  10 ms later without trimming it gives 10 ms. The CSV also reports the
+  absolute difference in the times at which each sound first reaches
+  10% of its energy.
+- **High frequencies** compare the share of power from 8 to 20 kHz in
+  the 4,096-sample analysis, pooled across frames and channels. We use a
+  floor of −80 dB relative to total power. A negative delta means the
+  graph carries less energy in that range than the recording. A few dB
+  can represent a very small difference when both shares are low.
+- **Offset** describes how far the recording sits from zero after the
+  lab's usual monitoring adjustments. Divide the RMS of its channel
+  means by the RMS of all samples. The lab shows a note at 5% or more.
+  The CSV also gives a second spectral comparison for every model.
+  After alignment, subtract each signal's own channel means, normalize
+  again and repeat the three-window calculation. This leaves playback,
+  the table and the model selection criteria unchanged.
+
+All 1,127 fitted graphs reduced spectral error relative to the modal
+probe. The mean fell by 97.8%. The median graph error was 0.0175
+and the 95th percentile was 0.0478. Across the collection, weighted
+absolute level differences in the 64 mel bands fell from
+12.88 to 0.10 dB. For the 500 stereo intervals, the mean absolute error
+in interchannel cosine similarity fell from 0.5183 to 0.0003.
+
+We refitted 913 studies at version 0.2.2. The other 214 keep their
+0.2.1 graphs. Across all 1,127 studies, mean spectral error fell from
+0.0335 on the first phase-refined release to 0.0202. The median shift in
+energy was 0.134 ms. For the 1,040 recordings with an 8–20 kHz power share
+of at least −60 dB, the median absolute difference in that share
+was 0.31 dB.
+
+Mean removal affects some recordings much more than others. In Fire
+147252 the offset is 14.8% of the reference RMS. The graph's spectral
+error changes from 0.1546 to 0.0339 in that second comparison.
+For the cymbal below the same calculation changes the score from
+0.0886 to 0.0882.
 
 These numbers measure reconstruction at one drive. They cannot establish
 perceptual equivalence or predict a different performance. Listen to
 [crackling fire](https://vibes-lab.madfam.io/#fsd-fire-147252) for the
-largest remaining spectral error (0.1563) and to
+largest remaining spectral error (0.1546) and to
 [a cymbal crash](https://vibes-lab.madfam.io/#vsco-crash-mf-a-32bdfa9)
 for a difficult stereo transient. The 32 hand-authored studies have no
 recorded reference and are excluded from these scores.
+
+## Compare the renderers without recordings
+
+Use the [render audit](../audit_render.cjs) with a saved graph or several
+files. It reads each fitted graph, discards `meta` in memory and feeds only
+the program to the browser synthesis code and the Python sound pack. It
+needs the [local tools](../README.md#run-locally) and no excerpt pack,
+geometry, NumPy or running server.
+
+```sh
+export PYTHONPATH=vendor/spec/src PYTHON=.venv/bin/python
+node audit_render.cjs projects/fsd-bark-100032/sound.graph.json
+# Optional full run. This renders every fitted graph twice and can take hours.
+node audit_render.cjs --all > render-check.jsonl
+```
+
+The full run also verifies the file hashes against the source lock.
+Each row gives the graph digest, channel and frame counts, hashes for the
+interleaved 24-bit browser samples and the entire Python WAV, and the
+largest difference in 24-bit steps. The hashes cover different byte
+sequences. The check compares each browser float with its corresponding
+Python sample at 44,100 Hz and fails for a difference of one step or more.
+This tests renderer agreement. Measuring similarity to the original needs
+the separate comparison below.
+
+The `layers` fields count tone controls across overlapping frames, noise
+frames and level targets. To estimate each layer's RMS relative to the
+full mix, keep the shared contour and channel balance. Render the steady
+tones alone. For each other layer, subtract a mix with just that layer
+muted from the complete mix. Use the signals before playback gain,
+resampling and fades. A ratio of 0.1 means the layer has one tenth of
+the full signal's RMS. Layers can reinforce or cancel each other, so
+the ratios need not add up to one. `recombination_rms_error` measures
+how closely the four signals add back to the full mix, in the same units.
 
 ## Reproduce the checks
 
@@ -206,7 +344,17 @@ PYTHON=.venv/bin/python node --test test_preview.cjs test_spectral.cjs test_nati
 # Only the independent comparison audit needs NumPy.
 .venv/bin/python -m pip install numpy==1.26.4
 .venv/bin/python audit_native.py "$HOME/vibes-excerpts" > graph-comparison.csv
+.venv/bin/python check_fidelity.py docs/fidelity.csv graph-comparison.csv
 ```
+
+The [published measurements](fidelity.csv) cover every recording-based
+study. [Compare two audits](../check_fidelity.py) to check the same
+source and excerpt identities, durations, channels and modal baselines.
+An unchanged graph must repeat its scores within floating point tolerance.
+A recalibrated graph must lower spectral and weighted band error while
+preserving or improving the waveform and envelope similarities and, for
+stereo, the interchannel error. A collection mean can hide regressions,
+so the check runs separately for every study.
 
 [The independent comparison](../audit_native.py) runs the browser DSP in a
 [separate Node process](../audit_native.cjs). Its CSV includes the graph,

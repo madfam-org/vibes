@@ -9,6 +9,11 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/collection.css">
+  <link rel="stylesheet" href="/frames.css">
+  <script defer src="/dsp.js"></script>
+  <script defer src="/native.js"></script>
+  <script defer src="/frames.js"></script>
+  <script defer src="/graph-files.js"></script>
   <script defer src="/listen.js"></script>
   <script defer src="/collection.js"></script>
   <script defer src="/app.js"></script>
@@ -142,6 +147,20 @@
         <div class="graph-area">
           <div id="graph" role="group" aria-label="Inspect a node"><svg id="links" aria-hidden="true"></svg></div>
           <div id="trace" aria-live="polite"></div>
+          <details id="layerData" hidden>
+            <summary id="layerHeading">Read stored values</summary>
+            <div id="layerBody">
+              <label for="frameCursor" id="frameLabel">Time in graph</label>
+              <output id="framePosition" for="frameCursor"></output>
+              <input id="frameCursor" type="range" min="0" step="1" aria-describedby="frameHelp">
+              <p id="frameHelp"></p>
+              <table id="frameTable" aria-labelledby="layerHeading framePosition">
+                <thead id="frameColumns"></thead>
+                <tbody id="frameValues"></tbody>
+              </table>
+              <button type="button" id="allValues" aria-controls="frameValues" aria-expanded="false">Show all</button>
+            </div>
+          </details>
         </div>
         <details id="inspector">
           <summary>Inspect preview frequencies over time</summary>
@@ -158,6 +177,20 @@
             <div class="ends"><span>0 s</span><span id="timeEnd"></span></div>
             <output id="readout" for="moment"></output>
             <p>Darker purple shows stronger frequencies across a 72 dB range. Move the marker to inspect a moment without replaying the sound.</p>
+          </div>
+        </details>
+        <details id="fitReport" hidden>
+          <summary>How close is the graph to the recording?</summary>
+          <p id="fitStatus" role="status"></p>
+          <div id="fitResults" hidden>
+            <table aria-label="Errors against the credited recording">
+              <thead><tr><th scope="col">Measure</th><th scope="col">Graph</th><th scope="col">Modal probe</th></tr></thead>
+              <tbody id="fitRows"></tbody>
+            </table>
+            <p>Lower values mean a closer match. Spectral error compares the strength of frequencies over time. Band level error groups those frequencies into 64 bands. Energy timing measures how far the sound’s energy shifts in time.</p>
+            <p id="highBandResult"></p>
+            <p id="meanResult" hidden></p>
+            <p><a href="https://github.com/madfam-org/vibes/blob/main/docs/listening.md#fidelity-of-the-fitted-graphs">How we measure the fit</a></p>
           </div>
         </details>
         <div class="plots">

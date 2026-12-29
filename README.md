@@ -36,11 +36,19 @@ or [Dog bark](https://vibes-lab.madfam.io/#fsd-bark-100032).
   Change **Fast detail**, **Attacks** or **Noise bands**, then play it again.
   Driving frequency changes speed and duration together from ¼× to 4×.
   Previews last up to four seconds.
+- Select any of the five time-varying layers in **Signal graph** and open
+  **Read stored values**. Move the cursor to inspect frequencies, levels,
+  phases, noise bands or the level contour before pressing Play.
+- Open **How close is the graph to the recording?** to compare measurements
+  for the published graph and its modal probe. The lab can show these
+  results with no access to the audio pack.
 - **Save graph** keeps the graph, source credits and any layer edits. Frequency
   stays external. **Save response** captures the drive and preview settings.
   **Save graph WAV** renders the adjusted preview at 44.1 kHz, 24-bit.
 - **Save offline player** makes one HTML file with the graph, layer edits,
   drive, renderer and credits. Open it in a browser and press **Play graph**.
+  **Adjust the sound** changes the drive and layer balance on your device.
+  **Inspect stored layer values** lets you step through each layer in time.
   Use **Open graph** to try another graph JSON file at its reference drive.
   The player has no media files, recording decoder or network dependency.
 - **Original** plays the separately credited CC0 excerpt at its recorded
@@ -58,6 +66,15 @@ independently of Vibes, a network, a twin or any recording.
 
 ```sh
 ho-sound audition fsd-bark-100032.graph.json --out bark.wav
+```
+
+From a [local checkout](#run-locally), make a portable player for one or
+more studies. Supply a cartridge’s `project.json` to retain its catalog name
+and version, or pass a graph JSON file directly. Choose a new output file.
+
+```sh
+PYTHONPATH=vendor/spec/src .venv/bin/python offline.py --out ../sounds.html \
+  projects/fsd-bark-100032/project.json projects/finger-pluck/sound.graph.json
 ```
 
 The 32 original studies are hand-authored simulations. Their graph parameters
@@ -110,6 +127,11 @@ For a local verified source cache use `--cache PATH` in place of `--fetch`.
 The cache must contain `metadata.zip` from FSD50K and the individual locked
 files as `fsd/<slug>.wav` or `vsco/<slug>.wav`.
 
+After recalibration, `--reuse PATH` accepts a previously built pack when
+only the graph digests changed. It rechecks every credited interval and
+requires the new manifest to match [excerpts.sha256](excerpts.sha256).
+Changes to a source, credit, format or sample range require a fresh capture.
+
 The builder checks the [source lock](projects/docs/sources.jsonl), individual
 CC0 evidence, graph and file digests, channels, sample rate and frame bounds.
 It copies just the original PCM interval marked by each graph and replaces
@@ -155,9 +177,10 @@ as `ho-sound`.
 
 | Path | Response |
 | --- | --- |
-| `/api/v1/complexes` | Full streamed catalogue with graphs and positions (about 194 MB). Prefer the index for browsing. |
+| `/api/v1/complexes` | Full streamed catalogue with graphs and positions. Prefer the index for browsing. |
 | `/api/v1/complexes?view=index` | Compact search index and mode weights without full graphs |
 | `/api/v1/complexes?slug=fsd-bark-100032` | One complete graph, upstream rights and analysis settings |
+| `/api/v1/fidelity?slug=fsd-bark-100032` | [Measured errors and reference identities](https://vibes-lab.madfam.io/api/v1/fidelity?slug=fsd-bark-100032) at the published drive and layer levels. Returns 404 for an unmeasured or locally changed graph. |
 | `/api/v1/player` | [Offline HTML player](https://vibes-lab.madfam.io/api/v1/player) for Vibes graph files. The lab inserts your selected graph locally when you choose **Save offline player**. |
 | `/api/v1/excerpts?slug=fsd-bark-100032` | Source, creator, licence, graph and PCM digests, half-open frame interval, bit depth, channels, rate and the WAV path |
 | `/api/v1/excerpts/<sha256>.wav` | Original PCM excerpt with embedded credit and a link to its descriptor. Immutable, addressed by the digest of the credited WAV. |
@@ -186,6 +209,13 @@ export PYTHONPATH=vendor/spec/src
 PYTHON=.venv/bin/python node --test test_preview.cjs test_spectral.cjs test_native.cjs
 ```
 
+To [compare both renderers](docs/listening.md#compare-the-renderers-without-recordings)
+on a fitted graph, including a graph edited in the player, run
+
+```sh
+PYTHONPATH=vendor/spec/src PYTHON=.venv/bin/python node audit_render.cjs projects/fsd-bark-100032/sound.graph.json
+```
+
 The [release check](stage.py) verifies the public licence notices, the compiled
 sound graphs and every guitar position. The image prepares the full catalogue
 once and verifies an instrument-only input directory against the complete bank.
@@ -205,6 +235,9 @@ The default public image adds the optional comparisons. It verifies the locked
 graph digests, coverage, per-file hashes and credits against the prepared
 catalogue before publication. Both variants keep a single indexed copy of the
 fitted graphs and the small instrument inputs needed for retuning.
+For a graph update, the release workflow can reuse the pinned comparison
+layer with networking disabled during verification. Choose `fetch` when
+rebuilding the comparison pack from the original locked sources.
 
 A release builds from the repository
 root with both submodules checked out. The [manual workflow](.github/workflows/build-deploy.yml)

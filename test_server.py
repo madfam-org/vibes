@@ -65,7 +65,7 @@ class LabTest(unittest.TestCase):
             self.assertNotIn(b'/app.js', home)
             self.request("/landing.css", host=host)
             for path in ("/api/v1/complexes", "/api/v1/bank", "/app.js", "/collection.js",
-                         "/preview.js", "/landing.html", "/collection.css",
+                         "/preview.js", "/landing.html", "/collection.css", "/frames.css",
                          "/listen.js", "/listen-worker.js", "/spectral.js", "/native.js", "/dsp.js"):
                 self.request(path, 404, host=host)
         for host in ("vibes-lab.madfam.io", "127.0.0.1:8080"):
@@ -192,6 +192,9 @@ class LabTest(unittest.TestCase):
                 del payload
                 fitted = json.loads(self.request("/api/v1/complexes?slug=fsd-bark-100032"))
                 self.assertEqual(fitted["graph"]["nodes"][-1]["type"], "resynthesize")
+                fit = json.loads(self.request("/api/v1/fidelity?slug=fsd-bark-100032"))
+                self.assertEqual(fit["version"], fitted["version"])
+                self.assertEqual(fit["source_sha256"], fitted["graph"]["meta"]["provenance"]["sha256"])
                 self.request("/api/v1/complexes?slug=warbler-call")
                 data = self.request("/api/v1/bank?reference_hz=432")
                 self.assertEqual(data, canonical_json(expected) + b"\n")
@@ -250,6 +253,34 @@ class LabTest(unittest.TestCase):
         self.assertIn(b'GNU AFFERO GENERAL PUBLIC LICENSE', page)
         self.assertIn(b'SIL OPEN FONT LICENSE', page.upper())
         self.assertLess(len(page), 150_000)
+
+    def test_fidelity_uses_only_the_exact_measured_graph(self):
+        slug = "fsd-bark-100032"
+        path = "/api/v1/fidelity?slug=" + slug
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / slug
+            root.mkdir()
+            for name in ("project.json", "sound.graph.json"):
+                shutil.copyfile(ROOT / slug / name, root / name)
+            self.app = server.create_app(root)
+            result = json.loads(self.request(path))
+            self.assertEqual(result["slug"], slug)
+            self.assertEqual(result["frames"], 14004)
+            self.assertEqual(result["channels"], 1)
+            self.assertLess(result["native_spectral_error"], result["modal_spectral_error"])
+            self.assertGreaterEqual(result["native_energy_distance_ms"], 0)
+            self.assertFalse(self.request(path, method="HEAD"))
+            self.request(path, 404, host="vibes.madfam.io")
+            self.request("/api/v1/fidelity", 400)
+            self.request(path + "&slug=" + slug, 400)
+            self.request(path + "&edits=1", 400)
+            self.request("/api/v1/fidelity?slug=warbler-call", 404)
+            self.request("/api/v1/fidelity?slug=fsd-fire-147252", 404)
+            # A differently serialized local graph must not inherit the published score.
+            with (root / "sound.graph.json").open("a") as handle:
+                handle.write("\n")
+            self.request(path, 404)
+            self.request("/api/v1/complexes?slug=" + slug)
 
     def test_inspect_pluck_and_strike(self):
         sources = {s["slug"]: s for s in expected_sources()}

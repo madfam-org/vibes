@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+import re
 import struct
 import subprocess
 import tempfile
@@ -77,7 +78,70 @@ def _retry(fetch):
             time.sleep(delay)
 
 
-def capture(output: Path, cache: Path | None = None):
+def _credit(slug, row):
+    raw = (sources.ROOT / slug / "sound.graph.json").read_bytes()
+    credit = json.loads(raw)["meta"]["provenance"]
+    if (sources.sha(raw) != row["graph_sha256"]
+            or credit != sources.provenance(row, credit["analysis"])):
+        raise ValueError(f"Graph or provenance mismatch for {slug}")
+    return credit
+
+
+def _seal(manifest, rows):
+    if manifest.keys() != rows.keys():
+        raise ValueError("Incomplete pack.")
+    payload = (json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    digest = sources.sha(payload)
+    print(f"{len(rows)} excerpts · manifest SHA-256 {digest}")
+    if LOCK.read_text().strip() != digest:
+        raise ValueError("Review the new pack digest before publishing.")
+    return payload
+
+
+def _check_clip(wav, item, credit):
+    """Confirm the pinned WAV still describes exactly this source and interval."""
+    a = credit["analysis"]
+    start, end = a["start_frame"], a["end_frame"]
+    if (credit["licence"] != "CC0-1.0" or a["method"] != "modal-sketch-v1"
+            or credit["sha256"] != item["source_sha256"]
+            or (start, end) != (item["start_frame"], item["end_frame"])
+            or not 0 <= start < end <= a["source_frames"] or end-start > 4*44100
+            or sources.sha(wav) != item["sha256"] or len(wav) != item["bytes"]
+            or not wav.endswith(_info(credit, start, end))):
+        raise ValueError("Changed audio, interval or credit. Recapture from locked sources.")
+    with wave.open(io.BytesIO(wav)) as src:
+        channels, width, rate, frames = src.getparams()[:4]
+        pcm = src.readframes(frames)
+        if (channels not in (1, 2) or width not in (2, 3) or rate != 44100
+                or (channels, rate) != (a["channels"], a["rate_hz"])
+                or (channels, width*8, rate) != (item["channels"], item["bits"], item["rate_hz"])
+                or frames != end-start or len(pcm) != frames*channels*width
+                or sources.sha(pcm) != item["pcm_sha256"]):
+            raise ValueError("Changed recording format or integer samples.")
+
+
+def _reuse(previous, output, rows):
+    # The only permitted change to an existing comparison is the graph binding.
+    # Check the complete updated lock before interpreting any input filenames.
+    manifest = json.loads((previous / "index.json").read_bytes())
+    if manifest.keys() != rows.keys():
+        raise ValueError("The comparison set changed. Recapture from locked sources.")
+    for slug, item in manifest.items():
+        item["graph_sha256"] = rows[slug]["graph_sha256"]
+    payload = _seal(manifest, rows)
+    for slug, item in manifest.items():
+        if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
+            raise ValueError("Expected a WAV digest.")
+        path = previous / (item["sha256"] + ".wav")
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != item["bytes"]:
+            raise ValueError("Missing or truncated comparison.")
+        wav = path.read_bytes()
+        _check_clip(wav, item, _credit(slug, rows[slug]))
+        (output / path.name).write_bytes(wav)
+    (output / "index.json").write_bytes(payload)
+
+
+def capture(output: Path, cache: Path | None = None, *, reuse: Path | None = None):
     if output.resolve().is_relative_to(ROOT):
         raise ValueError("Choose an output directory outside the checkout.")
     output.mkdir(parents=True, exist_ok=False)
@@ -85,6 +149,8 @@ def capture(output: Path, cache: Path | None = None):
     for name, digest in sources.LICENCES.items():
         if sources.sha((sources.ROOT / "docs/licences" / name).read_bytes()) != digest:
             raise ValueError(f"Licence mismatch for {name}")
+    if reuse is not None:
+        return _reuse(reuse, output, rows)
     if cache:
         index = sources.metadata(cache / "metadata.zip")
     else:
@@ -100,11 +166,7 @@ def capture(output: Path, cache: Path | None = None):
             p = row["provenance"]
             if p["library"] != library:
                 continue
-            graph = (sources.ROOT / slug / "sound.graph.json").read_bytes()
-            credit = json.loads(graph)["meta"]["provenance"]
-            if (sources.sha(graph) != row["graph_sha256"]
-                    or credit != sources.provenance(row, credit["analysis"])):
-                raise ValueError(f"Graph or provenance mismatch for {slug}")
+            credit = _credit(slug, row)
             if cache:
                 sources.check_credit(p, index)
                 raw = (cache / slug.split("-")[0] / f"{slug}.wav").read_bytes()
@@ -123,14 +185,7 @@ def capture(output: Path, cache: Path | None = None):
     with ThreadPoolExecutor(max_workers=2) as pool:
         manifest = {k: v for group in pool.map(collect, ["FSD50K", "VSCO 2 CE"])
                     for k, v in group.items()}
-    if manifest.keys() != rows.keys():
-        raise ValueError("Incomplete pack.")
-    payload = (json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode()
-    digest = sources.sha(payload)
-    print(f"{len(rows)} excerpts · manifest SHA-256 {digest}")
-    if LOCK.read_text().strip() != digest:
-        raise ValueError("Review the new pack digest before publishing.")
-    (output / "index.json").write_bytes(payload)
+    (output / "index.json").write_bytes(_seal(manifest, rows))
 
 
 if __name__ == "__main__":
@@ -139,5 +194,6 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--cache", type=Path, help="offline metadata.zip and verified fsd/ and vsco/ WAVs")
     mode.add_argument("--fetch", action="store_true", help="retrieve the pinned CC0 files with curl")
+    mode.add_argument("--reuse", type=Path, help="verify existing locked WAVs for recalibrated graphs")
     args = parser.parse_args()
-    capture(args.output, args.cache)
+    capture(args.output, args.cache, reuse=args.reuse)

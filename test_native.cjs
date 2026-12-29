@@ -7,7 +7,7 @@ const {join} = require('node:path');
 const {spawnSync} = require('node:child_process');
 const vm = require('node:vm');
 const {Blob} = require('node:buffer');
-const {compile, prepare, render, authored} = require('./web/native.js');
+const {compile, prepare, render, authored, readLayer} = require('./web/native.js');
 const {previewSamples} = require('./web/preview.js');
 
 function graph(slug = 'fsd-bark-100032') {
@@ -17,6 +17,42 @@ function graph(slug = 'fsd-bark-100032') {
 }
 const stereo = 'vsco-piccolo-sustain-g6-9509e21';
 const part = (g,id) => g.nodes.find(n => n.id === id).params;
+
+test('inspect the actual control fields, times and sparse event indices without a recording', () => {
+  const g = graph(stereo);
+  const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+  const encode = n => digits[n>>12]+digits[(n>>6)&63]+digits[n&63];
+  const row = encode(4402)+encode(13*512+128)+encode(511*512+256);
+  part(g,'steady').rows[1] = row;
+  part(g,'attacks').events = [encode(1)+row,encode(20)+row];
+  part(g,'texture').rows[0] = '3'.repeat(48)+'_'.repeat(48)+digits[62].repeat(48);
+  const end = g.nodes.find(n => n.id === g.outputs.voice);
+  g.nodes.find(n => n.id === 'steady').id = end.inputs.steady = 'renamed';
+  g.nodes.reverse();
+  const snapshot = structuredClone(g);
+  const tones = readLayer(g,'renamed');
+  assert.equal(tones.center(1),0);
+  assert.equal(tones.nearest(0),1);
+  assert.equal(tones.key,'steady');
+  assert.deepEqual(tones.at(1),[{hz:440.2,controls:[{db:-3.25,degrees:90},{db:null,degrees:180}]}]);
+  const clicks = readLayer(g,'attacks');
+  assert.equal(clicks.count,2);
+  assert.equal(clicks.center(1),19*32/44100);
+  assert.deepEqual(clicks.at(1),tones.at(1));
+  assert.throws(() => clicks.at(2), /Invalid/);
+  const noise = readLayer(g,'texture').at(0);
+  assert.equal(noise.length,48);
+  assert.deepEqual(noise[0],{low:44100/1024,high:2*44100/1024,db:[-4.5,null],coherence:1});
+  assert.equal(noise.at(-1).high,22050);
+  const dynamics = readLayer(g,'motion');
+  assert.equal(dynamics.at(dynamics.count-1)[0].end,part(g,'motion').samples);
+  assert.equal(readLayer(g,'output'),null);
+  assert.deepEqual(g,snapshot);
+  const mono = graph();
+  part(mono,'attacks').events = [];
+  assert.equal(readLayer(mono,'attacks').count,0);
+  assert.equal(readLayer(mono,'texture').at(2)[0].coherence,null);
+});
 
 test('all authored programs agree with the shared reader, including pluck nodes', () => {
   const result = spawnSync(process.env.PYTHON || 'python3', ['-c', [
@@ -59,6 +95,31 @@ test('all authored programs agree with the shared reader, including pluck nodes'
   assert.throws(()=>authored(graph()));
 });
 
+test('empty events and the stored gain floor disable only those layer edits', () => {
+  const scope = vm.createContext({structuredClone});
+  vm.runInContext(readFileSync(join(__dirname,'web','graph-files.js'),'utf8'),scope);
+  const ui = {};
+  for (const layer of ['detail','attack','noise']) {
+    ui[layer+'Level'] = {setAttribute(name,value){ this[name]=value; },
+      get valueAsNumber(){ return Number(this.value); }};
+    ui[layer+'Amount'] = {};
+  }
+  const empty = graph();
+  part(empty,'attacks').events = [];
+  part(empty,'texture').gain_db = -96;
+  scope.resetLayerControls(ui,empty);
+  assert(ui.attackLevel.disabled && ui.noiseLevel.disabled && !ui.detailLevel.disabled);
+  assert.equal(ui.attackLevel['aria-valuetext'],'No events');
+  assert.equal(ui.attackAmount.value,'No events');
+  assert.equal(ui.noiseAmount.value,'At −96 dB');
+  ui.attackLevel.value = 0;
+  assert.deepEqual(scope.trimmedGraph({graph:empty},ui),empty);
+  scope.resetLayerControls(ui,graph());
+  assert(!ui.attackLevel.disabled && !ui.noiseLevel.disabled);
+  assert.equal(ui.attackAmount.value,'100%');
+  assert.equal(ui.attackLevel['aria-valuetext'],'100%');
+});
+
 test('an edited graph reproduces the preview and exported WAV retains its credits', async () => {
   for (const slug of ['fsd-bark-100032',stereo]) {
     const g = JSON.parse(readFileSync(join(__dirname, 'projects', slug, 'sound.graph.json')));
@@ -67,7 +128,9 @@ test('an edited graph reproduces the preview and exported WAV retains its credit
     const ui = {detailLevel:{valueAsNumber:55}, attackLevel:{valueAsNumber:0},
       noiseLevel:{valueAsNumber:9}, listen:{disabled:false}};
     const scope = vm.createContext({ui, source, structuredClone, TextEncoder, Blob, studyOf:()=>g.meta.study});
-    vm.runInContext(readFileSync(join(__dirname,'web/listen.js'),'utf8'),scope);
+    for (const path of ['graph-files.js','listen.js']) {
+      vm.runInContext(readFileSync(join(__dirname,'web',path),'utf8'),scope);
+    }
     const drive = {fundamental_hz:g.meta.study.hz};
     const job = scope.graphJob(source,44100,drive,true);
     assert(!('meta' in job.graph));
@@ -77,6 +140,12 @@ test('an edited graph reproduces the preview and exported WAV retains its credit
     assert.equal(part(g,'attacks').gain_db,0);
     assert.deepEqual(saved.meta.provenance,g.meta.provenance);
     assert.deepEqual(render(prepare(saved),44100),preview);
+    const revised = scope.trimmedGraph({...source,graph:saved},ui);
+    assert.equal(part(revised,'attacks').gain_db,-96);
+    assert.equal(scope.layerTrim(saved,ui,'attacks').scale,1);
+    const stripped = structuredClone(saved);
+    delete stripped.meta;
+    assert.equal(scope.trimmedGraph({slug,graph:stripped},ui).meta.edits.from,slug);
     const template = '<script type="application/json" id="documents">[]</script>';
     const unusual = {...saved, meta:{...saved.meta, label:'$&</script><b>Label</b>'}};
     const player = await scope.playerBlob(template, source, unusual, {speed:.5}).text();
@@ -84,7 +153,7 @@ test('an edited graph reproduces the preview and exported WAV retains its credit
     const [entry] = JSON.parse(player.match(/>(.*)<\/script>/)[1]);
     // The edit metadata came from the page VM. Compare the serialized data
     // without requiring the two realms to share Object.prototype.
-    assert.deepEqual(entry, structuredClone({name:name.en,slug,graph:unusual,speed:.5}));
+    assert.deepEqual(entry, structuredClone({name:name.en,slug,version,graph:unusual,speed:.5}));
     const credits = scope.graphCredits(source,scope.previewSettings(source, drive));
     const file = scope.wavBlob(preview,credits);
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -100,30 +169,37 @@ test('an edited graph reproduces the preview and exported WAV retains its credit
   }
 });
 
-test('one graph independently agrees with the Python reference to 24-bit precision', () => {
-  for (const slug of ['fsd-bark-100032',stereo]) {
+test('compare fitted graphs at 24-bit precision with no metadata or comparison pack', () => {
+  const audit = require('./audit_render.cjs');
+  const all = [...audit.inputs(['--all'])];
+  assert.equal(all.length,1127);
+  const {file} = all[0];
+  assert.throws(() => audit.check(file,'0'.repeat(64)),/strictly equal/);
+  assert.throws(() => audit.compare(graph('bronze-bowl')),/fitted graph/);
+  assert.throws(() => [...audit.inputs([])],/Usage/);
+  assert.deepEqual([...audit.inputs(['saved.json'])],[{file:'saved.json'}]);
+  for (const [slug, count] of [['fsd-bark-100032',1],[stereo,2]]) {
     const g = graph(slug);
     g.nodes.reverse();
-    const result = spawnSync(process.env.PYTHON || 'python3', ['-c', [
-      'import json, sys',
-      'from hyperobjects_sound.synthesis import audition',
-      'sys.stdout.buffer.write(audition(json.load(sys.stdin)))'
-    ].join('\n')], {input:JSON.stringify(g), maxBuffer:2*1024*1024});
-    assert.equal(result.status, 0, result.stderr.toString());
-    const wav = result.stdout;
-    const channels = render(prepare(g),44100);
-    assert.equal(wav.readUInt16LE(22), channels.length);
-    assert.equal(wav.readUInt16LE(34), 24);
-    assert.equal(wav.readUInt32LE(24),44100);
-    assert.equal(wav.readUInt32LE(40),channels.length*channels[0].length*3);
-    let at = 44, delta = 0;
-    for (let i = 0; i < channels[0].length; i++) {
-      for (const channel of channels) {
-        delta = Math.max(delta, Math.abs(wav.readIntLE(at,3)-channel[i]*8388607));
-        at += 3;
-      }
+    // Arbitrary metadata cannot be serialized into the Python program.
+    g.meta = {toJSON(){ throw Error('metadata reached a renderer'); }};
+    const result = audit.compare(g);
+    assert.equal(result.channels,count);
+    assert.equal(result.frames,part(g,'motion').samples);
+    const layers = result.layers;
+    for (const key of ['steady','detail','noise']) {
+      assert(layers[key+'_rms_ratio'] > 0);
     }
-    assert(delta < 1, slug+' difference in sample steps '+delta);
+    assert(layers.steady_tones > 0 && layers.detail_tones > 0);
+    const hasBursts = part(g,'attacks').events.length > 0;
+    assert.equal(layers.attack_tones > 0,hasBursts);
+    assert.equal(layers.attacks_rms_ratio > 0,hasBursts);
+    assert.equal(layers.contour_levels,Math.ceil(result.frames/32));
+    assert.equal(layers.noise_frames,Math.ceil(result.frames/256)+3);
+    assert(layers.recombination_rms_error < 1e-6);
+    assert.match(result.pcm24_sha256,/^[a-f0-9]{64}$/);
+    assert.match(result.audition_sha256,/^[a-f0-9]{64}$/);
+    assert(result.max_step < 1);
   }
 });
 

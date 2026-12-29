@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-29T07:19:19Z",
+  "generatedAt": "2026-12-29T10:01:23Z",
   "title": "Vibes design",
   "extensions": {
     "colorMeta": {
@@ -359,7 +359,7 @@
       "name": "Preview",
       "kind": "button",
       "refersTo": "button-preview",
-      "description": "Play an independent graph in the collection, in the lab or from a saved offline player. Original and Source mix are separate comparisons. Only one sound plays at a time.",
+      "description": "Play an independent graph in the collection, in the lab or from a saved offline player. The offline player can adjust the drive and layer balance. Original and Source mix are separate comparisons. Only one sound plays at a time.",
       "html": "<button class=\"ds-preview\" type=\"button\" aria-pressed=\"false\">Preview</button>",
       "css": ".ds-preview{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:6px 10px;border:1.6px solid;border-radius:8px;color:var(--ink,#111);background:var(--lilac,#e9def1);cursor:pointer;font:700 16px/1.4 Figtree,sans-serif;font-variant-numeric:tabular-nums}.ds-preview:before{content:\"\";width:13px;height:15px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}.ds-preview:hover,.ds-preview[aria-pressed=true]{background:var(--gold,#eebc15)}.ds-preview[aria-pressed=true]:before{clip-path:none;height:13px}.ds-preview:disabled{background:#eee;color:#595959;cursor:wait}.ds-preview:focus-visible{outline:3px solid #1f63ad;outline-offset:3px}.ds-preview{width:124px}@media(max-width:960px){.ds-preview{width:112px}}@media(max-width:740px){.ds-preview{width:104px;font-size:15px;gap:7px}}"
     },
@@ -375,7 +375,7 @@
       "name": "Selected signal node",
       "kind": "custom",
       "refersTo": "node-selected",
-      "description": "A selected node shows a resolved value or layer level. A fitted graph joins the modal branch and five layers at Sound out. Keyboard focus changes the ink outline to blue.",
+      "description": "A selected node shows a resolved value or layer level. In a fitted graph, five layers join the modal branch at Sound out. Inspect a frame or an attack before playback. The lab and player disable a slider when no events are present or the layer is already at minimum gain. A text label gives the reason. The measurement table shows the published graph beside the modal probe, with graph values in forest green. Keyboard focus uses a blue outline.",
       "html": "<div class=\"ds-graph\"><button type=\"button\" aria-pressed=\"true\">Drive<span>220 Hz</span></button></div>",
       "css": ":host{display:block;width:100%}.ds-graph{display:grid;place-items:center;height:265px;border:2px solid var(--ink,#111);border-radius:10px;background-color:var(--meadow,#dcefd9);background-image:radial-gradient(#1b532241 1px,transparent 1px);background-size:16px 16px}.ds-graph button{width:min(158px,90%);min-height:78px;border:2px solid;border-radius:9px;background:white;padding:10px 3px;color:var(--ink,#111);cursor:pointer;font:700 16px/1.2 Figtree,sans-serif;font-variant-numeric:tabular-nums}.ds-graph span{display:block;margin-top:6px;font-size:14px;font-weight:500}.ds-graph button[aria-pressed=true]{background:var(--gold,#eebc15);outline:1px solid var(--ink,#111);outline-offset:3px}.ds-graph button:hover{border-color:var(--purple,#58326f);text-decoration:underline;text-underline-offset:4px}.ds-graph button:focus-visible{outline:3px solid #1f63ad;outline-offset:3px}@media(max-width:620px){.ds-graph button{width:39%;min-height:62px;padding:6px 2px;font-size:15px}.ds-graph span{margin-top:3px;font-size:13px}}"
     },

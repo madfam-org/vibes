@@ -139,7 +139,8 @@ function describe(node) {
           : 'Short 11.6 ms windows follow changes too fast for the steady tones.')+
         ' The graph stores '+p.rows.length.toLocaleString('en-US')+' overlapping frames.'];
     }
-    case 'transients': return ['Attacks',ui.attackLevel.value+'%',
+    case 'transients': return !p.events.length ? ['Attacks','None',
+      'This graph has no separate bursts. Its other layers carry the start of the sound.'] : ['Attacks',ui.attackLevel.value+'%',
       p.events.length.toLocaleString('en-US')+' short bursts reproduce rapid changes such as impacts. Each burst lasts about 2.9 ms.'];
     case 'noise_bands': return ['Noise bands',ui.noiseLevel.value+'%',
       'A seeded generator creates texture across 48 frequency bands. The same graph gives the same noise on every play.'];
@@ -149,7 +150,7 @@ function describe(node) {
       const motion = source.graph.nodes.find(n => n.id === node.inputs.motion).params;
       return ['Sound out',motion.channels === 2 ? 'Stereo' : 'Mono',
         'The graph combines tones, fast detail, attacks and noise under one loudness contour. Its reference frequency is '+
-        short(p.reference_hz)+' Hz.'];
+        short(p.reference_hz)+' Hz. Select a layer to read its stored values.'];
     }
     case 'envelope': return ['Envelope',p.attack_ms+' ms','The attack ramps up over '+p.attack_ms+' ms. Each mode then fades at its own rate.'];
   }
@@ -160,6 +161,7 @@ function inspect(node) {
   for (const button of ui.graph.querySelectorAll('.node')) button.setAttribute('aria-pressed',String(button.dataset.id === selected));
   const [name, value, explanation] = describe(node);
   ui.trace.textContent = name + ' · ' + value + ' — ' + explanation;
+  inspectLayer(ui, source.graph, node, name);
 }
 
 // The modal subgraph feeds one output alongside five time-varying layers.

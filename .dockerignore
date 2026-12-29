@@ -3,6 +3,10 @@
 !library.py
 !offline.py
 !capture.py
+!check_fidelity.py
+!docs/
+docs/**
+!docs/fidelity.csv
 !excerpts.py
 !excerpts.sha256
 !requirements.txt

@@ -29,12 +29,27 @@ button:enabled:hover,.open:hover{background:var(--lilac)}
 :focus-visible,.open:focus-within{outline:3px solid var(--ink);outline-offset:4px}
 .open{position:relative;font-size:16px;display:inline-flex;align-items:center}
 .open input{position:absolute;inset:0;opacity:0;width:100%;max-width:100%;height:100%;cursor:pointer}
-#actions{flex-wrap:wrap;justify-content:flex-start;gap:8px 22px;margin:16px 0 28px}
+#actions{flex-wrap:wrap;justify-content:flex-start;gap:8px 22px;margin:16px 0 18px}
 #play{background:var(--gold);border:2px solid var(--ink);min-width:152px}
 #play:enabled:hover{background:var(--lilac)}
-#save{color:var(--purple);border:0;text-underline-offset:4px;text-decoration:underline;padding-inline:0}
+#save,#export,#reset{color:var(--purple);border:0;text-underline-offset:4px;text-decoration:underline;padding-inline:0}
+#settings{border-top:1.5px solid;padding:0}
+#settings .row{flex-wrap:wrap}
+#settings>p,#limits{font-size:15px}
+#settings label{font-weight:700;display:flex;align-items:center;justify-content:space-between}
+#frequency{margin-right:5px;border:1.5px solid;border-radius:8px;background:white;padding:8px 12px;width:142px;min-height:44px;cursor:text}
+#frequency[aria-invalid=true]{border:2px solid #75203a}
+#limits{display:block;color:#49414e;margin:6px 0}
+#layers{display:grid;gap:20px;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 3px}
+#layers output{color:var(--purple);margin-left:4px}
+#layers input{width:100%;height:38px;accent-color:var(--forest);margin:0;display:block}
+#layers input:disabled{cursor:default;opacity:.6}
+#actions button:disabled{color:#595959;cursor:default}
 #choices{flex-wrap:wrap;font-size:16px;justify-content:flex-start}
-select{min-width:0;flex:1;font-weight:500}
+select{min-width:0;flex:1;font-weight:500;appearance:none;padding-inline-end:36px;
+  background:linear-gradient(45deg,transparent 50%,var(--ink) 50%) right 19px center/6px 6px no-repeat,
+    linear-gradient(135deg,var(--ink) 50%,transparent 50%) right 13px center/6px 6px no-repeat white}
+@media(forced-colors:active){select{appearance:auto;background:Canvas}}
 figure{margin:24px 0 0;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
 canvas{display:block;width:100%;height:clamp(138px,24vh,220px);background-color:var(--meadow);background-image:radial-gradient(#1b532241 1px,transparent 1px);background-size:16px 16px}
 figcaption{padding:10px 14px;border-top:1.5px solid;font-size:15px;font-weight:600}
@@ -45,11 +60,23 @@ details{border-top:1px solid;padding:0 4px;font-size:15px}
 summary{padding:14px 0;color:var(--purple)}
 pre{white-space:pre-wrap;max-height:300px;overflow:auto;font-size:13px}
 #message{font-weight:700;color:var(--purple)}
+@media(max-width:670px){
+  #layers{grid-template-columns:1fr;gap:6px}
+  #layers>div{display:grid;align-items:center;gap:14px;grid-template-columns:145px minmax(0,1fr)}
+}
 @media(max-width:540px){
   header>div{min-height:57px;font-size:14px}.brand{font-size:26px;gap:5px}.brand svg{width:32px}
   #choices label,select{flex-basis:100%}#actions{gap:8px 16px}#play{min-width:131px}
+  #actions button{font-size:15px}
+  #frequency{width:132px}
   figcaption{font-size:14px;padding:10px}#files{align-items:flex-start;flex-direction:column}
 }
+@media(max-width:380px){
+  #actions #play{width:100%}
+  #actions{gap:4px 24px}
+  #layers>div{grid-template-columns:1fr;gap:0}
+}
+@@frameStyle@@
 </style>
 </head>
 <body>
@@ -74,7 +101,54 @@ pre{white-space:pre-wrap;max-height:300px;overflow:auto;font-size:13px}
     <div id="actions" class="row">
       <button id="play" type="button" aria-pressed="false" disabled>▶ Play graph</button>
       <button id="save" type="button">Save graph</button>
+      <button id="export" type="button">Save WAV</button>
     </div>
+    <details id="settings">
+      <summary>Adjust the sound</summary>
+      <div class="row">
+        <label for="frequency">Driving frequency</label>
+        <div><input id="frequency" type="number" step="any" inputmode="decimal" required aria-describedby="limits">Hz</div>
+      </div>
+      <span id="limits"></span>
+      <div id="layers">
+        <div>
+          <label for="detailLevel">Fast detail <output id="detailAmount">100%</output></label>
+          <input id="detailLevel" type="range" min="0" max="100" value="100">
+        </div>
+        <div>
+          <label for="attackLevel">Attacks <output id="attackAmount">100%</output></label>
+          <input id="attackLevel" type="range" min="0" max="100" value="100">
+        </div>
+        <div>
+          <label for="noiseLevel">Noise bands <output id="noiseAmount">100%</output></label>
+          <input id="noiseLevel" type="range" min="0" max="100" value="100">
+        </div>
+      </div>
+      <p id="editHint"></p>
+      <button type="button" id="reset">Reset to file settings</button>
+    </details>
+    <details id="layerData" hidden>
+      <summary id="layerHeading">Read stored values</summary>
+      <div id="layerBody">
+        <label for="layerChoice">Layer</label>
+        <select id="layerChoice">
+          <option value="steady">Steady tones</option>
+          <option value="detail">Fast detail</option>
+          <option value="attacks">Attacks</option>
+          <option value="texture">Noise bands</option>
+          <option value="motion">Dynamics</option>
+        </select>
+        <label for="frameCursor" id="frameLabel">Time in graph</label>
+        <output id="framePosition" for="frameCursor"></output>
+        <input id="frameCursor" type="range" min="0" step="1" aria-describedby="frameHelp">
+        <p id="frameHelp"></p>
+        <table id="frameTable" aria-labelledby="layerHeading framePosition">
+          <thead id="frameColumns"></thead>
+          <tbody id="frameValues"></tbody>
+        </table>
+        <button type="button" id="allValues" aria-controls="frameValues" aria-expanded="false">Show all</button>
+      </div>
+    </details>
   </div>
   <div class="row" id="files">
     <label class="open">Open graph<input id="file" type="file" accept=".json,application/json"></label>
