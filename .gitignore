@@ -4,6 +4,13 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 .DS_Store
+*.wav
+*.flac
+*.aif
+*.aiff
+*.mp3
+*.ogg
+*.m4a
 .impeccable/config.local.json
 .impeccable/live/*
 !.impeccable/live/config.json

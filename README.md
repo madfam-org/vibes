@@ -22,7 +22,8 @@ or download the source with its MIT notice.
 
 **Preview** synthesizes one short response locally. Some graphs describe peaks
 extracted from CC0 recordings. Open a study for its source, creator and licence.
-The application serves no raw audio or microphone input. The list shows relative mode
+The lab also serves individually credited CC0 excerpts for comparison.
+It never requests microphone access. The list shows relative mode
 weights before applying a pluck. Its two guitar previews use 220 Hz and
 650 mm. Opening a guitar graph selects the configured twin when available.
 Other studies use their own starting frequency or 220 Hz for the tine.
@@ -62,6 +63,31 @@ To run the frequency lab independently, use
 This mode provides frequency probes and graph downloads. A configured twin that
 fails validation still fails readiness.
 
+### Optional reference audio
+
+The graph lab works offline. For original recordings, build the same external
+pack as the release image. This opt-in command needs `curl`, network access
+and a new directory outside any repository.
+
+```sh
+.venv/bin/python capture.py "$HOME/vibes-excerpts" --fetch
+VIBES_EXCERPTS="$HOME/vibes-excerpts" ./start-local.command
+```
+
+For a local verified source cache use `--cache PATH` in place of `--fetch`.
+The cache must contain `metadata.zip` from FSD50K and the individual locked
+files as `fsd/<slug>.wav` or `vsco/<slug>.wav`.
+
+The builder checks the [source lock](projects/docs/sources.jsonl), individual
+CC0 evidence, graph and file digests, channels, sample rate and frame bounds.
+It copies just the original PCM interval marked by each graph and replaces
+container tags with credits. The [manifest digest](excerpts.sha256) pins the
+complete set. The signed image contains a separate media layer. Runtime
+needs no external requests, write access or credentials. Only the lab host
+serves this layer. Audio stays outside Git and outside instrument banks.
+
+### Inspect a study
+
 1. Open **Finger pluck**. Select a string and fret, then inspect the active nodes. Each wire comes from
    an input in the cartridge's `sound.graph.json`. **Save graph** preserves the
    source graph. Reference tuning and string selection are external inputs.
@@ -99,6 +125,8 @@ as `ho-sound`.
 | `/api/v1/complexes` | Source graphs, compiled parameters, geometry provenance and named positions |
 | `/api/v1/complexes?view=index` | Compact search index and mode weights without full graphs |
 | `/api/v1/complexes?slug=fsd-bark-100032` | One complete graph, upstream rights and analysis settings |
+| `/api/v1/excerpts?slug=fsd-bark-100032` | Source, creator, licence, graph and PCM digests, half-open frame interval, bit depth, channels, rate and the WAV path |
+| `/api/v1/excerpts/<sha256>.wav` | Original PCM excerpt with embedded credit and a link to its descriptor. Immutable, addressed by the digest of the credited WAV. |
 | `/api/v1/nodes` | Native graph vocabulary with typed input sockets, outputs and parameter kinds |
 | `/api/v1/response?complex=finger-pluck&frequency_hz=220&length_mm=650` | Fundamental, attack and surviving modes with gain and decay |
 | `/api/v1/response?complex=reed-tine&frequency_hz=220` | Independent strike response |
@@ -110,6 +138,9 @@ as `ho-sound`.
 Free input accepts 1–20,000 Hz. A string needs a length greater than its pluck
 distance and at most 10,000 mm. A4 defaults to 440 Hz and accepts 400–480 Hz.
 Invalid queries return 400. Unavailable source data returns 503.
+The catalogue's `X-Vibes-Excerpts` header reports the number of hosted
+recordings. The excerpt API returns 404 for hand-authored models and
+installations without the pack.
 
 ## Check and release
 

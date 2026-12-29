@@ -1,5 +1,8 @@
 **
 !server.py
+!capture.py
+!excerpts.py
+!excerpts.sha256
 !requirements.txt
 !stage.py
 !web/
@@ -19,6 +22,9 @@
 !projects/*/sound.graph.json
 !projects/LICENSE
 !projects/NOTICE.md
+!projects/docs/sources.jsonl
+!projects/docs/importer/
+!projects/docs/importer/sources.py
 !projects/docs/licences/
 !projects/docs/licences/*.txt
 !LICENSE
