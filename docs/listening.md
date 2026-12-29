@@ -30,6 +30,7 @@ of the recording stays intact even if the estimated fundamental is imperfect.
 1. The browser requests the excerpt on first listen. It checks the SHA-256
    of the WAV and reads the signed PCM at the source rate, channel by channel.
    The current pack uses 44.1 kHz mono or stereo and 16 or 24 bits per sample.
+   It checks the PCM limits and sets aside any substantial steady offset.
 2. A worker computes a short-time Fourier transform on each channel with a
    4,096-sample periodic Hann window and a 1,024-sample hop. Overlapping
    zero-padded frames include both ends of the excerpt.
@@ -44,9 +45,9 @@ of the recording stays intact even if the estimated fundamental is imperfect.
    reconstruct the resonance and texture signals. Four overlapping squared
    Hann windows sum to 1.5. The worker corrects for that gain.
 5. **Model** sums the first signal and the chosen fraction of the second.
-   At 100% the two contributions contain all the source information. This is
-   a reconstruction using the recording. It does not establish that the
-   reduced modal graph predicts the waveform.
+   At 100% these contributions and the separate offset reconstruct the
+   source samples. This uses information from the recording. It does not
+   establish that the reduced modal graph predicts the waveform.
 
 The model uses the ratio of the drive to the graph’s reference frequency.
 A windowed-sinc resampler lowers its cutoff before downsampling. It uses a
@@ -55,8 +56,25 @@ rates. Outside ¼× to 4×, use **Graph only**. A slowed preview exceeding
 four seconds retains the strongest 10 ms interval. Accelerating a sound can
 remove upper frequencies to avoid aliasing.
 
-**Original** bypasses the decomposition and tuning. Both auditions share a
-gain derived from the source, with a further reduction if necessary to keep
+## What changes during playback
+
+**Original** bypasses the decomposition and tuning. Both auditions use
+the same monitoring rules (`centered-v1` in the saved response).
+
+- A constant shift away from zero can use up playback headroom. For each
+  channel the lab checks that the absolute mean exceeds 10% of the RMS and
+  that the means of all eight equal time intervals have the same sign.
+  When both conditions hold, it removes the channel mean for listening.
+  This leaves the changing part of the waveform intact. Try
+  [Fire 135676](https://vibes-lab.madfam.io/#fsd-fire-135676).
+- Three or more consecutive samples at the same positive or negative PCM
+  limit in a channel trigger a possible clipping note. The number shown is
+  the longest run in the excerpt. This is a warning sign. It cannot prove
+  distortion or tell us what the peaks originally sounded like. The lab
+  leaves those peaks as recorded.
+
+Both auditions share a gain derived from the centered source, with a
+further reduction if necessary to keep
 the peak at or below 0.125 and RMS at or below 0.025. A short taper at
 each edge limits clicks. The same gain applies to both channels.
 **Save WAV** skips those monitoring adjustments and preserves every
@@ -103,8 +121,9 @@ The full audit rechecks pack coverage and file digests and resolves each
 native graph. For each recorded study it compares all reconstructed samples
 with the original before gain and fades, at the native rate and default
 drive. It counts differences of at least half an integer sample step. It
-also checks the monitored A/B pair, the effect of changing texture, and
-both channels of stereo excerpts. For each hand-authored study it checks
+also counts steady offsets and possible clipping and checks the monitored
+A/B pair, the effect of changing texture and both channels of stereo
+excerpts. For each hand-authored study it checks
 repeatability, duration, level and silent edges at 44.1 and 48 kHz. These
 checks cover the digital signal path. Speaker response and individual
 listening preferences require separate listening tests.

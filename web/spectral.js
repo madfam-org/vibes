@@ -34,7 +34,7 @@ function transform(real, imag, sign) {
   }
 }
 
-function splitBands(samples, modes, rate) {
+function splitBands(samples, modes, rate, offset = 0) {
   // A smooth, symmetric passband around each resolved mode. Broaden short decays
   // and high partials slightly. Take the union so adjacent modes never add twice.
   const mask = new Float64Array(bins);
@@ -54,7 +54,7 @@ function splitBands(samples, modes, rate) {
   for (let start = hop - bins; start < samples.length; start += hop) {
     const lo = Math.max(0, -start), hi = Math.min(bins, samples.length - start);
     real.fill(0); imag.fill(0);
-    for (let i = lo; i < hi; i++) real[i] = samples[start + i] * hann[i];
+    for (let i = lo; i < hi; i++) real[i] = (samples[start + i] - offset) * hann[i];
     transform(real, imag, -1);
     for (let k = 0; k < bins; k++) {
       // Pack two real inverses as A + iB, preserving both complex spectra.
@@ -69,12 +69,15 @@ function splitBands(samples, modes, rate) {
       texture[start + i] += imag[i] * scale;
     }
   }
-  return {resonances, texture};
+  // Keep the constant term separate so it cannot ring at the edges of a
+  // padded frame. Recombination can still reproduce the original PCM.
+  return {resonances, texture, offset};
 }
 
-function combineBands({resonances, texture}, mix) {
+function combineBands({resonances, texture, offset = 0}, mix, centered = false) {
   const signal = new Float32Array(resonances.length);
-  for (let i = 0; i < signal.length; i++) signal[i] = resonances[i] + mix * texture[i];
+  const bias = centered ? 0 : offset;
+  for (let i = 0; i < signal.length; i++) signal[i] = resonances[i] + mix * texture[i] + bias;
   return signal;
 }
 
@@ -105,6 +108,34 @@ function readPCM(buffer, item) {
     }
   }
   return channels;
+}
+
+// Inspect the native samples before gain or resampling. Count consecutive
+// hits on the same signed PCM limit separately in each channel. A full-scale
+// sample by itself is common in normalized recordings.
+function sourceQuality(channels, bits) {
+  const top = 1 - 2 ** (1 - bits);
+  let longestRun = 0;
+  const offsets = channels.map(samples => {
+    const sums = new Float64Array(8);
+    let total = 0, power = 0, run = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const x = samples[i];
+      if (x === -1 || x === top) {
+        run = samples[i-1] === x ? run + 1 : 1;
+        longestRun = Math.max(longestRun, run);
+      } else run = 0;
+      sums[Math.floor(8 * i / samples.length)] += x;
+      total += x;
+      power += x * x;
+    }
+    // Only remove a substantial, persistent bias. A bass wave or one loud
+    // transient can skew the overall mean without a consistent polarity.
+    const mean = total / samples.length;
+    return mean * mean > 0.01 * power / samples.length && sums.every(x => x * mean > 0)
+      ? mean : 0;
+  });
+  return {offsets, longestRun};
 }
 
 // Symmetric low-pass kernel with a 192-sample minimum span. Reduce the bandwidth
@@ -223,15 +254,25 @@ function renderTake(take, rate, ratio, mix, original) {
       || !Number.isFinite(mix) || mix < 0 || mix > 1) {
     throw RangeError('Choose a frequency between ¼ and 4 times the reference, or try Graph only.');
   }
-  const step = take.rate * ratio / rate;
-  const span = Math.min(take.channels[0].length, Math.round(4 * take.rate * ratio));
-  const start = focusStart(take.channels, span, take.rate);
-  const frames = Math.round(span / step);
-  if (!original && !take.bands) {
-    take.bands = take.channels.map(channel => splitBands(channel, take.modes, take.rate));
+  if (!take.quality) {
+    const quality = sourceQuality(take.channels, take.bits);
+    const reference = take.channels.map((channel, i) => {
+      const offset = quality.offsets[i];
+      return offset ? channel.map(x => x - offset) : channel;
+    });
+    Object.assign(take, {quality, reference, gain:level(reference)});
   }
-  const result = take.channels.map((channel, i) =>
-    resample(original ? channel : combineBands(take.bands[i], mix), step, frames, start));
+  const step = take.rate * ratio / rate;
+  const length = take.channels[0].length;
+  const frames = Math.min(Math.floor(4 * rate), Math.round(length / step));
+  const span = Math.min(length, Math.ceil(frames * step));
+  const start = focusStart(take.reference, span, take.rate);
+  if (!original && !take.bands) {
+    take.bands = take.channels.map((channel, i) =>
+      splitBands(channel, take.modes, take.rate, take.quality.offsets[i]));
+  }
+  const result = take.reference.map((channel, i) =>
+    resample(original ? channel : combineBands(take.bands[i], mix, true), step, frames, start));
   return monitor(result, rate, take.gain);
 }
 
@@ -287,5 +328,5 @@ function inspectSignal(channels, rate) {
 
 // Node uses exactly the worker code for pack-wide signal tests.
 if (typeof module !== 'undefined') {
-  module.exports = {readPCM, splitBands, combineBands, resample, level, monitor, renderTake, inspectSignal};
+  module.exports = {readPCM, sourceQuality, splitBands, combineBands, resample, level, monitor, renderTake, inspectSignal};
 }

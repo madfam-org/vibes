@@ -8,7 +8,7 @@ function previewSettings(row, response) {
   const method = row.graph.meta?.provenance ? 'modal' : 'articulated';
   if (!recorded(row) || ui.listen.disabled) return {method};
   return {method:'spectral-v1', reference_hz:study.hz, speed:response.fundamental_hz / study.hz,
-    texture:ui.texture.valueAsNumber / 100, fft_size:4096, hop_frames:1024,
+    texture:ui.texture.valueAsNumber / 100, fft_size:4096, hop_frames:1024, monitor:'centered-v1',
     excerpt:'/api/v1/excerpts?slug=' + encodeURIComponent(row.slug)};
 }
 
@@ -39,6 +39,8 @@ function configureListening() {
   ui.amount.value = '100%';
   ui.recording.hidden = true;
   ui.format.textContent = '';
+  ui.sourceNote.hidden = true;
+  ui.sourceNote.textContent = '';
   if (!compare) return;
   const row = source;
   creditFor(row).then(item => {
@@ -105,7 +107,7 @@ function renderAudio(job, signal) {
     worker.onmessage = ({data}) => {
       signal.removeEventListener('abort', abort);
       if (data.error) reject(new Error(data.error));
-      else resolve(data.channels);
+      else resolve(data);
     };
     worker.postMessage(job);
   });
@@ -141,12 +143,25 @@ async function preview(button, row, resolved, kind = 'model') {
       // if some target modes have passed the response evaluator's upper limit.
       const modes = row.graph.nodes
         ? row.modes.map(m => ({hz:m.ratio * study.hz, t60_s:m.t60_s})) : response.modes;
-      channels = await renderAudio({
+      const result = await renderAudio({
         item, modes, rate, original, ratio:original ? 1 : response.fundamental_hz / study.hz,
         mix:button === ui.listen ? ui.texture.valueAsNumber / 100 : 1
       }, signal);
+      channels = result.channels;
+      if (!signal.aborted && ui.audition.contains(button)) {
+        const {offsets, longestRun} = result.quality;
+        const notes = [];
+        if (offsets.some(x => x !== 0)) {
+          notes.push('Playback removes a steady DC offset. The saved WAV keeps the original signal.');
+        }
+        if (longestRun >= 3) {
+          notes.push('The source reaches full scale for ' + longestRun + ' samples in a row. You may hear clipping.');
+        }
+        ui.sourceNote.textContent = notes.join(' ');
+        ui.sourceNote.hidden = !notes.length;
+      }
     } else {
-      channels = await renderAudio({response, study, rate, articulated:!row.graph.meta?.provenance}, signal);
+      ({channels} = await renderAudio({response, study, rate, articulated:!row.graph.meta?.provenance}, signal));
     }
     if (signal.aborted) return;
     const buffer = context.createBuffer(channels.length, channels[0].length, rate);

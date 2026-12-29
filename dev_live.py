@@ -4,7 +4,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from wsgiref.simple_server import make_server
 
 import server
 
@@ -52,7 +51,7 @@ def with_picker(app):
 if __name__ == "__main__":
     commons, twin, port = sys.argv[1:]
     app = with_picker(server.create_app(Path(commons), Path(twin)))
-    with make_server("127.0.0.1", int(port), app) as httpd:
+    with server.local_server(int(port), app) as httpd:
         print(f"Local Live preview on port {httpd.server_port}", flush=True)
         try:
             httpd.serve_forever()

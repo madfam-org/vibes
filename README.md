@@ -39,8 +39,10 @@ or [Dog bark](https://vibes-lab.madfam.io/#fsd-bark-100032).
   resonances. Changing frequency changes speed and duration together, from
   ¼× to 4×. The lab limits a preview to four seconds.
 - **Original** keeps the recorded pitch and timing. **Save WAV** downloads
-  the exact selected PCM with credits. Only the listening path adjusts gain,
-  tapers the edges and converts to the device rate.
+  the exact selected PCM with credits. Both listening paths remove substantial
+  steady offsets, adjust gain, taper the edges and convert to the device rate.
+  After listening, look below the file format for any notes about offset
+  removal or possible clipping in the source.
 - **Graph only** synthesizes the compact modal approximation independently
   of the recording. This also works without installing a media pack.
 - **Inspect preview frequencies over time** displays the last audition.

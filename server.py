@@ -10,8 +10,9 @@ import re
 from functools import lru_cache
 from http import HTTPStatus
 from pathlib import Path
+from socketserver import ThreadingMixIn
 from urllib.parse import parse_qsl
-from wsgiref.simple_server import make_server
+from wsgiref.simple_server import WSGIServer, make_server
 
 from hyperobject_graph import export_catalogue
 from hyperobjects_schemas.generator_output import canonical_json
@@ -276,13 +277,23 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
     return app
 
 
+class _LocalServer(ThreadingMixIn, WSGIServer):
+    # Browsers may open a connection before sending an HTTP request. An idle
+    # connection must not block a WAV download on a second connection.
+    daemon_threads = True
+
+
+def local_server(port: int, app):
+    return make_server("127.0.0.1", port, app, server_class=_LocalServer)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commons", type=Path, required=True)
     parser.add_argument("--twin", type=Path, help="omit for an independent frequency lab")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
-    with make_server("127.0.0.1", args.port, create_app(args.commons, args.twin)) as server:
+    with local_server(args.port, create_app(args.commons, args.twin)) as server:
         print(f"Listening on http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
