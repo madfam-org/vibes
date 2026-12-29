@@ -4,41 +4,70 @@
   "service": "vibes",
   "owner": "madfam-org/vibes",
   "coverage": "partial",
-  "source_revision": "8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee",
-  "observed_at": "2026-12-28T23:46:53+00:00",
+  "source_revision": "88070ba0deb37767d006b27169ca876ec97e90ad",
+  "observed_at": "2026-12-29T00:13:47+00:00",
   "capabilities": [
+    {
+      "id": "browse-studies",
+      "label": "Biblioteca de sonidos",
+      "job": "Explorar instrumentos, naturaleza, voces humanas y animales. Buscar por nombre o etiqueta y escuchar una simulación breve.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/collection.js#L94-L127",
+      "offers": [],
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://vibes.madfam.io/",
+          "action": "read",
+          "access": "public",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/landing.html#L25-L32",
+          "first_action": "Elige una familia de sonidos o abre el laboratorio."
+        },
+        {
+          "kind": "browser",
+          "entry": "https://vibes-lab.madfam.io/",
+          "action": "read",
+          "access": "public",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/collection.js#L20-L54",
+          "first_action": "Busca un sonido y pulsa Preview para escuchar una simulación."
+        }
+      ]
+    },
     {
       "id": "sound-graphs",
       "label": "Grafos de vibración",
       "job": "Inspeccionar los nodos de cada grafo y descargar su definición en JSON.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L131-L163",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/app.js#L132-L194",
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "/",
+          "entry": "https://vibes-lab.madfam.io/#finger-pluck",
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L131-L163",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/app.js#L132-L194",
           "first_action": "Elige un modelo y selecciona un nodo para ver qué hace."
         },
         {
           "kind": "api",
-          "entry": "GET /api/v1/complexes",
+          "entry": "GET https://vibes-lab.madfam.io/api/v1/complexes",
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L132-L148"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/server.py#L152-L168"
         },
         {
           "kind": "api",
-          "entry": "GET /api/v1/nodes",
+          "entry": "GET https://vibes-lab.madfam.io/api/v1/nodes",
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L116-L118"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/server.py#L136-L138"
         }
       ],
       "offers": []
@@ -49,24 +78,24 @@
       "job": "Calcular los modos de vibración y su decaimiento a partir de una frecuencia o de la posición de un dedo en una cuerda virtual.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L67-L92",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/app.js#L74-L105",
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "/",
+          "entry": "https://vibes-lab.madfam.io/#finger-pluck",
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L67-L92",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/app.js#L74-L105",
           "first_action": "Prueba una frecuencia en hercios o elige una cuerda y un traste."
         },
         {
           "kind": "api",
-          "entry": "GET /api/v1/response",
+          "entry": "GET https://vibes-lab.madfam.io/api/v1/response",
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L63-L71"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/server.py#L67-L78"
         }
       ],
       "offers": []
@@ -77,24 +106,24 @@
       "job": "Generar las respuestas de un instrumento y descargar el banco en JSON para usarlo en Nuit.one. El cálculo requiere un gemelo compatible.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L249-L250",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/app.js#L254-L258",
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "/",
+          "entry": "https://vibes-lab.madfam.io/#finger-pluck",
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/web/app.js#L249-L250",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/web/app.js#L254-L258",
           "first_action": "Elige una posición en el instrumento, ajusta la afinación y exporta el banco."
         },
         {
           "kind": "api",
-          "entry": "GET /api/v1/bank",
+          "entry": "GET https://vibes-lab.madfam.io/api/v1/bank",
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/8e3d4a96a06c5a3ed97801dac49cf7fc7da569ee/server.py#L121-L130"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/88070ba0deb37767d006b27169ca876ec97e90ad/server.py#L141-L151"
         }
       ],
       "offers": []
