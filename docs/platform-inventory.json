@@ -4,8 +4,8 @@
   "service": "vibes",
   "owner": "madfam-org/vibes",
   "coverage": "partial",
-  "source_revision": "9b80792ec691660765a94ad5239912cb04089896",
-  "observed_at": "2026-12-29T02:08:13+00:00",
+  "source_revision": "7f82bdbd09375f38238b7b244c3369d73047baaf",
+  "observed_at": "2026-12-29T07:35:33+00:00",
   "capabilities": [
     {
       "id": "browse-studies",
@@ -13,7 +13,7 @@
       "job": "Buscar instrumentos, sonidos naturales, voces y animales por nombre, creador o etiqueta, y escuchar un modelo a la vez.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/collection.js#L76-L115",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/collection.js#L76-L115",
       "offers": [],
       "surfaces": [
         {
@@ -22,7 +22,7 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/landing.html#L25-L32",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/landing.html#L22-L77",
           "first_action": "Elige una familia de sonidos o abre el laboratorio."
         },
         {
@@ -31,18 +31,18 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/collection.js#L16-L45",
-          "first_action": "Busca un sonido y pulsa Preview para escuchar el modelo."
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/collection.js#L16-L45",
+          "first_action": "Busca un sonido y pulsa Preview para escuchar el grafo."
         }
       ]
     },
     {
       "id": "sound-graphs",
       "label": "Grafos de vibración",
-      "job": "Inspeccionar los nodos de cada grafo y descargar su definición en JSON.",
+      "job": "Inspeccionar los nodos y las conexiones, ajustar las capas de un modelo calibrado y guardar el grafo en JSON con sus créditos.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/app.js#L138-L202",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/app.js#L158-L283",
       "surfaces": [
         {
           "kind": "browser",
@@ -50,7 +50,7 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/app.js#L138-L202",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/app.js#L208-L283",
           "first_action": "Elige un modelo y selecciona un nodo para ver qué hace."
         },
         {
@@ -59,7 +59,7 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/server.py#L245-L256"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L250-L261"
         },
         {
           "kind": "api",
@@ -67,7 +67,7 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/server.py#L222-L224"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L227-L229"
         }
       ],
       "offers": []
@@ -78,7 +78,7 @@
       "job": "Calcular los modos de vibración y su decaimiento a partir de una frecuencia o de la posición de un dedo en una cuerda virtual.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/app.js#L78-L113",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/app.js#L78-L113",
       "surfaces": [
         {
           "kind": "browser",
@@ -86,7 +86,7 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/app.js#L78-L113",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/app.js#L78-L113",
           "first_action": "Prueba una frecuencia en hercios o elige una cuerda y un traste."
         },
         {
@@ -95,7 +95,7 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/server.py#L73-L85"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L79-L92"
         }
       ],
       "offers": []
@@ -106,7 +106,7 @@
       "job": "Generar las respuestas de un instrumento y descargar el banco en JSON para usarlo en Nuit.one. El cálculo requiere un gemelo compatible.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/app.js#L262-L266",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/app.js#L342-L346",
       "surfaces": [
         {
           "kind": "browser",
@@ -114,7 +114,7 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/app.js#L262-L266",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/app.js#L342-L346",
           "first_action": "Elige una posición en el instrumento, ajusta la afinación y exporta el banco."
         },
         {
@@ -123,7 +123,35 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/server.py#L227-L237"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L232-L242"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "graph-synthesis",
+      "label": "Síntesis sin conexión",
+      "job": "Reproducir un grafo sin la grabación, ajustar el detalle, los ataques y las bandas de ruido y guardar la señal en WAV de 24 bits o el reproductor en HTML.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/native.js#L255-L307",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://vibes-lab.madfam.io/#fsd-fire-147252",
+          "action": "read",
+          "access": "public",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/listen.js#L182-L231",
+          "first_action": "Ajusta las capas y pulsa Graph. Usa Save graph WAV para descargar la señal o Save offline player para llevarte el grafo y reproducirlo sin conexión."
+        },
+        {
+          "kind": "api",
+          "entry": "GET https://vibes-lab.madfam.io/api/v1/player",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L204-L208"
         }
       ],
       "offers": []
@@ -131,10 +159,10 @@
     {
       "id": "recording-comparison",
       "label": "Comparación con la grabación",
-      "job": "Comparar el modelo espectral con el fragmento original CC0 y la simulación independiente del grafo. Descargar el WAV con sus créditos.",
+      "job": "Comparar la síntesis del grafo con el fragmento original CC0, los modos fijos y la mezcla que usa la grabación. Descargar el WAV original con sus créditos.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/listen.js#L114-L178",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/listen.js#L277-L350",
       "surfaces": [
         {
           "kind": "browser",
@@ -142,8 +170,8 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/listen.js#L33-L68",
-          "first_action": "Alterna Model y Original. Baja Texture para aislar las resonancias o pulsa Graph only para escuchar el grafo sin grabación."
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/index.html#L75-L101",
+          "first_action": "Alterna Graph y Original. Abre Compare methods para probar Modal probe y Source mix."
         },
         {
           "kind": "api",
@@ -151,7 +179,7 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/server.py#L204-L211"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L209-L216"
         },
         {
           "kind": "api",
@@ -159,7 +187,7 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/server.py#L212-L221"
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/server.py#L217-L226"
         }
       ],
       "offers": []
@@ -170,7 +198,7 @@
       "job": "Inspeccionar el espectro de la señal reproducida y leer la frecuencia dominante y el nivel en un instante elegido.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/spectral.js#L240-L285",
+      "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/spectral.js#L147-L199",
       "surfaces": [
         {
           "kind": "browser",
@@ -178,7 +206,7 @@
           "action": "read",
           "access": "public",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/vibes/blob/9b80792ec691660765a94ad5239912cb04089896/web/listen.js#L197-L257",
+          "evidence_url": "https://github.com/madfam-org/vibes/blob/7f82bdbd09375f38238b7b244c3369d73047baaf/web/listen.js#L371-L438",
           "first_action": "Escucha una muestra, abre Inspect preview frequencies over time y mueve el cursor."
         }
       ],
