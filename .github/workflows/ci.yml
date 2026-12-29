@@ -37,3 +37,4 @@ jobs:
       - name: Check production WSGI entry point
         run: |
           VIBES_REVISION="$GITHUB_SHA" gunicorn --check-config 'server:create_app("projects","vendor/twins/fretted-neck-assembly/classical-650",prepared="release")'
+          VIBES_REVISION="$GITHUB_SHA" python check_stream.py

@@ -221,7 +221,12 @@ sound graphs and every guitar position. The image prepares the full catalogue
 once and verifies an instrument-only input directory against the complete bank.
 The service checks the snapshot revision and graph spans before loading the
 compact index. A detail request reads one graph and verifies its digest. Bulk
-reads stream the same canonical JSON in bounded chunks.
+reads stream the same canonical JSON in bounded chunks. The production
+image uses two preloaded Gunicorn workers with three request threads each.
+This lets workers report their health and serve the lab during a slow
+catalogue download. The [stream check](check_stream.py) pauses a local
+download beyond the test worker's timeout, requests the compact index
+on another connection, then verifies the complete response length.
 
 For a standalone image with no recording downloads or media pack, build the
 graph target from a recursive checkout.
