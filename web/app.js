@@ -25,7 +25,7 @@ function status(text = '') {
 
 function download(name, value) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {type:'application/json'}));
+  link.href = URL.createObjectURL(value instanceof Blob ? value : new Blob([JSON.stringify(value, null, 2)], {type:'application/json'}));
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
@@ -55,7 +55,7 @@ function pickSource() {
   if (ui.input.options[0].disabled) ui.input.value = 'free';
   ui.lengthField.hidden = !supported;
   configureListening();
-  selected = source.graph.nodes.find(node => node.type === 'resonate').id;
+  selected = fitted(source) ? source.graph.outputs.voice : source.graph.nodes.find(node => node.type === 'resonate').id;
   changeInput();
 }
 
@@ -80,7 +80,7 @@ async function refresh() {
   clearInspection();
   const id = ++serial;
   clearTimeout(pending);
-  ui.graphOnly.disabled = ui.listen.disabled = ui.export.disabled = true;
+  disablePreviews();
   status();
   const params = new URLSearchParams({complex: source.slug});
   try {
@@ -114,7 +114,7 @@ async function refresh() {
 function fail(err) {
   status(err.message || 'Could not read the frequency response.');
   document.querySelector('section').hidden = true;
-  ui.graphOnly.disabled = ui.listen.disabled = ui.export.disabled = true;
+  disablePreviews();
 }
 
 function describe(node) {
@@ -131,6 +131,26 @@ function describe(node) {
     case 'resonate': return ['Resonator',data.modes.length+' modes',data.length_mm
       ? 'At this length, modes with a node at the pluck point fall silent. The remaining gains share a fixed peak limit.'
       : 'Combine the excitation and the partials. Modes at or above 24 kHz are excluded.'];
+    case 'sinusoids': {
+      const steady = p.window === 2048;
+      return [steady ? 'Steady tones' : 'Fast detail',steady ? '46 ms' : ui.detailLevel.value+'%',
+        (steady
+          ? 'Moving oscillators follow sustained pitch and stereo position. The resonator shapes their strength.'
+          : 'Short 11.6 ms windows follow changes too fast for the steady tones.')+
+        ' The graph stores '+p.rows.length.toLocaleString('en-US')+' overlapping frames.'];
+    }
+    case 'transients': return ['Attacks',ui.attackLevel.value+'%',
+      p.events.length.toLocaleString('en-US')+' short bursts reproduce rapid changes such as impacts. Each burst lasts about 2.9 ms.'];
+    case 'noise_bands': return ['Noise bands',ui.noiseLevel.value+'%',
+      'A seeded generator creates texture across 48 frequency bands. The same graph gives the same noise on every play.'];
+    case 'contour': return ['Dynamics','0.73 ms',
+      'A shared loudness target every 32 samples preserves changes in level and keeps the channels balanced.'];
+    case 'resynthesize': {
+      const motion = source.graph.nodes.find(n => n.id === node.inputs.motion).params;
+      return ['Sound out',motion.channels === 2 ? 'Stereo' : 'Mono',
+        'The graph combines tones, fast detail, attacks and noise under one loudness contour. Its reference frequency is '+
+        short(p.reference_hz)+' Hz.'];
+    }
     case 'envelope': return ['Envelope',p.attack_ms+' ms','The attack ramps up over '+p.attack_ms+' ms. Each mode then fades at its own rate.'];
   }
 }
@@ -142,7 +162,49 @@ function inspect(node) {
   ui.trace.textContent = name + ' · ' + value + ' — ' + explanation;
 }
 
-// Lay out the two typed branches by following input edges back from the voice output.
+// The modal subgraph feeds one output alongside five time-varying layers.
+// Anchor the layers by their actual sockets so reordering the file is harmless.
+function fittedLayout(node, end, vertical) {
+  const socket = Object.keys(end.inputs).find(key => end.inputs[key] === node.id);
+  const index = ['steady','detail','attacks','texture','motion'].indexOf(socket);
+  if (index >= 0) return vertical ? [24, 346+index*76] : [10+index*19, 246];
+  const upper = vertical ? {
+    drive:[24,42], excite:[24,118], partials:[76,42], decay:[76,118],
+    resonate:[50,194], envelope:[76,270], resynthesize:[76,498]
+  } : {
+    drive:[11,56], excite:[34,56], partials:[11,148], decay:[34,148],
+    resonate:[57,102], envelope:[81,102], resynthesize:[48,376]
+  };
+  return upper[node.type];
+}
+
+function fittedEdge(parent, child, end, center, buttons, vertical, svg, width) {
+  const [x,y] = center(parent), [a,b] = center(child);
+  const from = buttons.get(parent), to = buttons.get(child);
+  const right = x+from.offsetWidth/2, left = a-to.offsetWidth/2;
+  const bottom = y+from.offsetHeight/2, top = b-to.offsetHeight/2;
+  const mix = child === end.id;
+  const branch = ['steady','detail','attacks','texture','motion'].findIndex(key => end.inputs[key] === parent);
+  const arrow = (path, atX, atY, degrees) => {
+    svg('path', {d:path, fill:'none', stroke:'#111','stroke-width':2.2});
+    svg('path', {d:'M-7 -4 L0 0 L-7 4Z',
+      transform:'translate('+atX+' '+atY+') rotate('+degrees+')'});
+  };
+  if (mix && parent === end.inputs.model && !vertical) {
+    const gutter = width*.98, toX = a+to.offsetWidth/2+2;
+    arrow('M'+right+' '+y+' H'+(gutter-10)+' Q'+gutter+' '+y+' '+gutter+' '+(y+10)+
+      ' V'+(b-10)+' Q'+gutter+' '+b+' '+(gutter-10)+' '+b+' H'+toX, toX,b,180);
+  } else if (vertical ? mix && parent !== end.inputs.model : !mix) {
+    const port = mix ? b+(branch-2)*8 : b+(y-b)*.18;
+    const mid = (right+left)/2;
+    arrow('M'+right+' '+y+' C'+mid+' '+y+' '+mid+' '+port+' '+(left-2)+' '+port,left-2,port,0);
+  } else {
+    const port = mix && !vertical ? a+(x-a)*.14 : a+(x-a)*.16;
+    const mid = (bottom+top)/2;
+    arrow('M'+x+' '+bottom+' C'+x+' '+mid+' '+port+' '+mid+' '+port+' '+(top-2),port,top-2,90);
+  }
+}
+
 function drawGraph() {
   const {nodes, outputs} = source.graph;
   const byId = new Map(nodes.map(n => [n.id,n]));
@@ -157,28 +219,42 @@ function drawGraph() {
   visit(outputs.voice,0,0.5);
   const last = Math.max(...columns.values());
   const vertical = narrow.matches;
+  const end = byId.get(outputs.voice);
+  const native = end.type === 'resynthesize';
+  const focus = ui.graph.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  ui.graph.classList.toggle('fitted', native);
   ui.graph.replaceChildren(ui.links);
   ui.links.replaceChildren();
-  ui.graph.style.height = (vertical ? (last+1)*92 : 265)+'px';
+  const height = native ? (vertical ? 695 : 433) : vertical ? (last+1)*92 : 265;
+  ui.graph.style.height = height+'px';
   const buttons = new Map();
   for (const node of nodes) {
     const along = 13 + 74 * (1 - columns.get(node.id)/last);
     const across = 25 + 50 * branches.get(node.id);
     const button = document.createElement('button');
     button.className = 'node';
-    button.style.left = (vertical ? across : along) + '%';
-    button.style.top = (vertical ? along : across) + '%';
+    const [x,y] = native ? fittedLayout(node,end,vertical)
+      : [vertical ? across : along, height*(vertical ? along : across)/100];
+    button.style.left = x+'%';
+    button.style.top = y+'px';
     button.dataset.id = node.id;
     button.dataset.type = node.type;
     const [name,value] = describe(node);
     const detail = document.createElement('span');
     detail.textContent = value;
     button.append(name, detail);
-    button.onclick = () => inspect(node);
+    button.onclick = () => {
+      inspect(node);
+      if (native && vertical && ui.trace.getBoundingClientRect().bottom > innerHeight
+          && ui.trace.getBoundingClientRect().bottom-button.getBoundingClientRect().top < innerHeight-16) {
+        ui.trace.scrollIntoView({block:'nearest'});
+      }
+    };
     ui.graph.append(button);
     buttons.set(node.id, button);
   }
   inspect(byId.get(selected));
+  if (focus) buttons.get(focus)?.focus({preventScroll:true});
   const origin = ui.graph.getBoundingClientRect();
   const center = id => {
     const rect = buttons.get(id).getBoundingClientRect();
@@ -191,6 +267,10 @@ function drawGraph() {
   };
   for (const node of nodes) {
     for (const parent of Object.values(node.inputs || {})) {
+      if (native) {
+        fittedEdge(parent, node.id, end, center, buttons, vertical, svg, origin.width);
+        continue;
+      }
       const [x,y] = center(parent), [a,b] = center(node.id);
       const horizontal = (x+a)/2, verticalMid = (y+b)/2;
       const bend = vertical ? [x,verticalMid,a,verticalMid] : [horizontal,y,horizontal,b];
@@ -226,7 +306,7 @@ function plot() {
     bar.title = short(m.hz)+' Hz · '+short(m.gain)+' gain';
     return bar;
   }));
-  ui.basis.textContent = source.basis + ' The waveform shows four cycles after attack. Spectrum heights are relative to the strongest mode. Both plots show the base response before any preview noise, pulse or pitch sweep.';
+  ui.basis.textContent = source.basis + ' The waveform shows four cycles after attack. Spectrum heights are relative to the strongest mode. These plots show the modal response. Inspect a preview above to see how the sound changes over time.';
   document.querySelector('tbody').replaceChildren(...modes.map(m => {
     const row = document.createElement('tr');
     for (const n of [m.hz,m.gain,m.t60_s]) row.insertCell().textContent = short(n);
@@ -258,13 +338,21 @@ async function init() {
   for (const el of [ui.reference,ui.frequency,ui.length]) el.oninput = refresh;
   ui.tuning.oninput = () => {ui.reference.value = ui.tuning.value;refresh()};
   ui.reset.onclick = reset;
-  ui['graph-source'].onclick = () => download(source.slug+'.graph.json', source.graph);
+  ui['graph-source'].onclick = () => download(source.slug+'.graph.json', graphForSaving());
   ui.export.onclick = () => {
     if (isTwin()) location.href = '/api/v1/bank?reference_hz='+ui.reference.valueAsNumber;
     else download(source.slug+'.response.json',{complex:source.slug,status:'simulated',
       provenance:source.graph.meta?.provenance,preview:previewSettings(source,data),...data});
   };
-  window.addEventListener('resize', () => {if (data && !ui.export.disabled) drawGraph()});
+  // Some engines send resize before the media query flips orientation.
+  // Measure the final box as well so buttons and connectors change together.
+  let redraw;
+  function scheduleGraph() {
+    cancelAnimationFrame(redraw);
+    redraw = requestAnimationFrame(() => {if (data && !ui.export.disabled) drawGraph();});
+  }
+  narrow.addEventListener('change', scheduleGraph);
+  new ResizeObserver(scheduleGraph).observe(ui.graph);
   collection();
 }
 init().catch(fail);

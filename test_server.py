@@ -1,8 +1,11 @@
 """Exercise the WSGI app with the local commons, without a network or audio device."""
 
+import base64
+import hashlib
 import json
 import shutil
 import unittest
+from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -10,7 +13,7 @@ from wsgiref.util import setup_testing_defaults
 
 from hyperobject_graph import catalogue_from_json
 from hyperobjects_schemas.generator_output import canonical_json
-from hyperobjects_sound import build_bank, catalog, response
+from hyperobjects_sound import bank_from_catalog, build_bank, catalog, iter_catalog, response
 from hyperobjects_sound.graph import SOUND_PACK
 
 import server
@@ -21,8 +24,16 @@ ROOT = LAB / "projects"
 PACK = LAB / "vendor/twins/fretted-neck-assembly/classical-650"
 
 
+@lru_cache(maxsize=1)
+def expected_sources():
+    return catalog(ROOT)
+
+
 class LabTest(unittest.TestCase):
     def setUp(self):
+        # Exercise the immutable snapshot by default. The local-edit case
+        # opts back into development mode and checks both file stamps.
+        self.enterContext(patch.dict("os.environ", VIBES_REVISION="b"*40, VIBES_EXCERPTS=""))
         self.app = server.create_app(ROOT, PACK)
 
     def request(self, url, expected=200, method="GET", host="vibes-lab.madfam.io"):
@@ -55,7 +66,7 @@ class LabTest(unittest.TestCase):
             self.request("/landing.css", host=host)
             for path in ("/api/v1/complexes", "/api/v1/bank", "/app.js", "/collection.js",
                          "/preview.js", "/landing.html", "/collection.css",
-                         "/listen.js", "/listen-worker.js", "/spectral.js"):
+                         "/listen.js", "/listen-worker.js", "/spectral.js", "/native.js", "/dsp.js"):
                 self.request(path, 404, host=host)
         for host in ("vibes-lab.madfam.io", "127.0.0.1:8080"):
             self.assertIn(b'/app.js', self.request("/", host=host))
@@ -69,7 +80,7 @@ class LabTest(unittest.TestCase):
         with patch.dict("os.environ", {"VIBES_REVISION": "a" * 40}):
             self.app = server.create_app(ROOT, PACK)
             self.assertEqual(json.loads(self.request("/health"))["revision"], "a" * 40)
-            with patch.object(server, "build_bank", wraps=build_bank) as compile_bank:
+            with patch.object(server, "bank_from_catalog", wraps=bank_from_catalog) as compile_bank:
                 self.request("/ready")
                 self.request("/api/v1/complexes")
                 self.assertEqual(compile_bank.call_count, 1)
@@ -87,7 +98,7 @@ class LabTest(unittest.TestCase):
 
     def test_one_target_per_position_independent_of_timbre(self):
         info = json.loads(self.request("/api/v1/complexes"))
-        self.assertEqual(info["complexes"], catalog(ROOT))
+        self.assertEqual(info["complexes"], expected_sources())
         self.assertEqual(info["geometry"]["preset"], "classical-650")
         positions = info["targets"]
         self.assertEqual(len(positions), 120)
@@ -136,7 +147,7 @@ class LabTest(unittest.TestCase):
                 shutil.copyfile(ROOT / study.name / name, study / name)
             self.app = server.create_app(root)
             url = "/api/v1/complexes?slug=warbler-call"
-            with patch.object(server, "catalog", wraps=catalog) as read:
+            with patch.object(server, "iter_catalog", wraps=iter_catalog) as read:
                 self.request(url)
                 self.request("/api/v1/complexes?view=index")
                 self.assertEqual(read.call_count, 1)
@@ -160,31 +171,50 @@ class LabTest(unittest.TestCase):
             stage.check(prepared)
             bank_root = prepared / "bank"
             self.assertEqual({p.name for p in bank_root.iterdir()}, {"finger-pluck", "bridge-pluck"})
-            expected = build_bank(ROOT, PACK, reference_hz=432)
+            expected = bank_from_catalog(expected_sources(), PACK, reference_hz=432)
             with (
-                patch.object(server, "catalog", side_effect=AssertionError("unexpected reparse")),
+                patch.object(server, "iter_catalog", side_effect=AssertionError("unexpected reparse")),
                 patch.object(server, "build_bank", wraps=build_bank) as compile_bank,
             ):
-                self.app = server.create_app(ROOT, PACK, prepared=prepared)
+                self.app = server.create_app(prepared / "no-raw-graphs", PACK, prepared=prepared)
                 self.request("/ready")
                 self.request("/api/v1/complexes?view=index")
                 self.request("/api/v1/bank?reference_hz=440")
                 self.request("/api/v1/bank")
-                full = json.loads(self.request("/api/v1/complexes"))
-                self.assertEqual(full["complexes"], catalog(ROOT))
+                self.assertLess((prepared / "sources.json").stat().st_size, 2_000_000)
+                self.assertLess(len(self.request("/api/v1/complexes?view=index")), 1_000_000)
+                with patch.object(server.FullCatalogue, "__iter__", side_effect=AssertionError("body")):
+                    self.assertFalse(self.request("/api/v1/complexes", method="HEAD"))
+                    length = int(self.headers["Content-Length"])
+                payload = self.request("/api/v1/complexes")
+                self.assertEqual(len(payload), length)
+                self.assertEqual(json.loads(payload)["complexes"], expected_sources())
+                del payload
+                fitted = json.loads(self.request("/api/v1/complexes?slug=fsd-bark-100032"))
+                self.assertEqual(fitted["graph"]["nodes"][-1]["type"], "resynthesize")
                 self.request("/api/v1/complexes?slug=warbler-call")
                 data = self.request("/api/v1/bank?reference_hz=432")
                 self.assertEqual(data, canonical_json(expected) + b"\n")
                 self.assertEqual(compile_bank.call_count, 2)
                 self.assertTrue(all(c.args[0] == bank_root for c in compile_bank.call_args_list))
+                spans = json.loads((prepared / "sources.json").read_bytes())["spans"]
+                with (prepared / "complexes.rows").open("r+b") as file:
+                    file.seek(spans["fsd-bark-100032"][0] + 2)
+                    file.write(b"X")
+                self.request("/api/v1/complexes?slug=fsd-bark-100032", 503)
+                self.request("/api/v1/complexes?slug=warbler-call")
             with (
                 patch.dict("os.environ", {"VIBES_REVISION": "d" * 40}),
                 self.assertRaisesRegex(ValueError, "prepared for this release"),
             ):
                 server.create_app(ROOT, PACK, prepared=prepared)
+            with (prepared / "complexes.rows").open("ab") as file:
+                file.write(b"x")
+            with self.assertRaisesRegex(ValueError, "prepared for this release"):
+                server.create_app(ROOT, PACK, prepared=prepared)
 
     def test_node_catalogue_round_trips_through_the_shared_graph_core(self):
-        url = json.loads(self.request("/api/v1/complexes"))["nodes"]
+        url = json.loads(self.request("/api/v1/complexes?view=index"))["nodes"]
         nodes = json.loads(self.request(url))
         self.assertEqual(nodes["kernel"], "sound")
         self.assertEqual(catalogue_from_json(nodes),
@@ -197,14 +227,32 @@ class LabTest(unittest.TestCase):
         info = json.loads(self.request("/api/v1/complexes"))
         self.assertIsNone(info["geometry"])
         self.assertEqual(info["targets"], [])
-        self.assertEqual(info["complexes"], catalog(ROOT))
+        self.assertEqual(info["complexes"], expected_sources())
         point = json.loads(self.request(
             "/api/v1/response?complex=finger-pluck&frequency_hz=220&length_mm=224"))
         self.assertEqual([mode["hz"] for mode in point["modes"]], [220, 660, 1100, 1540, 1980])
         self.request("/api/v1/bank", 503)
 
+    def test_offline_player_is_a_self_contained_lab_download(self):
+        path = "/api/v1/player"
+        self.request(path, 404, host="vibes.madfam.io")
+        self.request(path + "?file=other", 400)
+        page = self.request(path)
+        self.assertIn("attachment", self.headers["Content-Disposition"])
+        self.assertIn(b'default-src \'none\'', page)
+        self.assertIn(b'id="documents">[]</script>', page)
+        code = page.split(b'<script>', 1)[1].split(b'</script>', 1)[0]
+        self.assertIn(b"sha256-" + base64.b64encode(hashlib.sha256(code).digest()), page)
+        self.assertIn(b'NativeSound.render', code)
+        for term in (b'readPCM', b'fetch(', b'XMLHttpRequest', b'/excerpts', b'new Worker('):
+            self.assertNotIn(term, code)
+        self.assertNotIn(b'<script src=', page)
+        self.assertIn(b'GNU AFFERO GENERAL PUBLIC LICENSE', page)
+        self.assertIn(b'SIL OPEN FONT LICENSE', page.upper())
+        self.assertLess(len(page), 150_000)
+
     def test_inspect_pluck_and_strike(self):
-        sources = {s["slug"]: s for s in catalog(ROOT)}
+        sources = {s["slug"]: s for s in expected_sources()}
         for slug, length in (("finger-pluck", 650), ("reed-tine", None)):
             url = f"/api/v1/response?complex={slug}&frequency_hz=220"
             if length:

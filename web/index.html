@@ -22,7 +22,7 @@
       </svg>Vibes
     </a>
     <a href="https://madfam.io">MADFAM</a>
-    <a href="/api/v1/complexes">API</a>
+    <a href="/api/v1/complexes?view=index">API</a>
   </div></header>
   <main class="wrap">
     <div class="headline">
@@ -72,18 +72,34 @@
       <aside>
         <label>Sound complex<select id="source"></select></label>
         <div id="audition" role="group" aria-label="Listen and compare">
-          <button type="button" id="listen" class="play" aria-pressed="false" disabled>Preview sound</button>
+          <button type="button" id="listen" class="play" aria-pressed="false" disabled>Play graph</button>
           <button type="button" id="original" class="play" aria-pressed="false" hidden>Original</button>
           <div id="comparison" hidden>
-            <label for="texture">Texture <output id="amount" for="texture">100%</output></label>
-            <input id="texture" type="range" min="0" max="100" value="100" aria-describedby="mixHint">
-            <div class="ends"><span>Resonances</span><span>Full sound</span></div>
-            <p id="mixHint">Lower the texture to hear the recording’s energy around the graph’s peaks.</p>
-            <div class="alternatives">
-              <button type="button" id="graphOnly" class="play" aria-pressed="false" disabled>Graph only</button>
-              <a id="recording" hidden>Save WAV</a>
+            <p id="format"></p>
+            <div id="layers">
+              <label for="detailLevel">Fast detail <output id="detailAmount" for="detailLevel">100%</output></label>
+              <input id="detailLevel" type="range" min="0" max="100" value="100">
+              <label for="attackLevel">Attacks <output id="attackAmount" for="attackLevel">100%</output></label>
+              <input id="attackLevel" type="range" min="0" max="100" value="100">
+              <label for="noiseLevel">Noise bands <output id="noiseAmount" for="noiseLevel">100%</output></label>
+              <input id="noiseLevel" type="range" min="0" max="100" value="100">
             </div>
-            <span id="format"></span>
+            <div class="graph-files">
+              <button id="renderWav" type="button" disabled>Save graph WAV</button>
+              <button id="savePlayer" type="button" disabled>Save offline player</button>
+            </div>
+            <details id="alternatives">
+              <summary>Compare methods</summary>
+              <button type="button" id="graphOnly" class="play" aria-pressed="false" disabled>Modal probe</button>
+              <p>Hear only the fixed modes and their estimated decay.</p>
+              <div id="withSource" hidden>
+                <button type="button" id="assisted" class="play" aria-pressed="false" disabled>Source mix</button>
+                <p id="mixHint">Uses the recording. Lower the texture to isolate energy near the graph’s peaks.</p>
+                <label for="texture">Source texture <output id="amount" for="texture">100%</output></label>
+                <input id="texture" type="range" min="0" max="100" value="100" aria-describedby="mixHint">
+                <button id="recording" type="button">Save original WAV</button>
+              </div>
+            </details>
             <p id="sourceNote" role="status" hidden></p>
           </div>
         </div>
@@ -146,7 +162,7 @@
         </details>
         <div class="plots">
           <figure>
-            <figcaption>Graph waveform <span id="hz"></span></figcaption>
+            <figcaption>Modal waveform <span id="hz"></span></figcaption>
             <svg id="wave" viewBox="0 0 450 135" preserveAspectRatio="none" role="img" aria-label="Simulated waveform">
               <path d="M0 67.5H450 M112.5 0V135 M225 0V135 M337.5 0V135" stroke="#c5bdce"/>
               <polyline fill="none" stroke="#58326f" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
@@ -154,7 +170,7 @@
             <div class="ends"><span>0 ms</span><span id="duration"></span></div>
           </figure>
           <figure>
-            <figcaption>Graph spectrum <span id="count"></span></figcaption>
+            <figcaption>Modal spectrum <span id="count"></span></figcaption>
             <div id="spectrum" aria-label="Gain by frequency"></div>
             <div class="ends"><span>0 Hz</span><span id="upper"></span></div>
           </figure>
@@ -166,7 +182,7 @@
         </details>
       </section>
     </div>
-    <noscript>Enable JavaScript to browse sounds or <a href="/api/v1/complexes">read the catalogue as JSON</a>.</noscript>
+    <noscript>Enable JavaScript to browse sounds or <a href="/api/v1/complexes?view=index">read the catalogue as JSON</a>.</noscript>
   </main>
   <footer class="wrap">
     <a href="https://github.com/madfam-org/vibes">Source code</a>

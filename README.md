@@ -20,37 +20,48 @@ Try “water” or “vowel”. Sort by frequency to compare
 the three vowels at 154 Hz. Open a name to see its graph, change its inputs
 or download the source with its MIT notice.
 
-**Preview** renders one short sound locally, on request. For studies based on
-recordings, the hosted lab uses the credited CC0 excerpt to preserve changes
-in timbre, pitch, timing, dynamics and stereo position. It never requests
-microphone access. The list shows relative mode
-weights before applying a pluck. Its two guitar previews use 220 Hz and
-650 mm. Opening a guitar graph selects the configured twin when available.
-Other studies use their own starting frequency or 220 Hz for the tine.
+**Preview** plays one graph on request. Browsing loads a compact index.
+For a fitted study the browser fetches the selected graph and synthesizes
+it locally. It requests neither a recording nor a microphone. Each guitar
+preview in the list uses 220 Hz and 650 mm. Open a pluck to use the twin
+when available. The independent probes start at their own reference
+frequencies. The tine starts at 220 Hz.
 
-### Compare a model and its source
+### Hear the graph and compare it with the original
 
 Open [Piccolo sustain](https://vibes-lab.madfam.io/#vsco-piccolo-sustain-g6-9509e21)
 or [Dog bark](https://vibes-lab.madfam.io/#fsd-bark-100032).
 
-- **Model** separates time-varying energy around the graph's peaks from the
-  rest of the recording. At the starting frequency and 100% texture the two
-  parts reconstruct the original. Turn **Texture** down to isolate the
-  resonances. Changing frequency changes speed and duration together, from
-  ¼× to 4×. The lab limits a preview to four seconds.
-- **Original** keeps the recorded pitch and timing. **Save WAV** downloads
-  the exact selected PCM with credits. Both listening paths remove substantial
-  steady offsets, adjust gain, taper the edges and convert to the device rate.
-  After listening, look below the file format for any notes about offset
-  removal or possible clipping in the source.
-- **Graph only** synthesizes the compact modal approximation independently
-  of the recording. This also works without installing a media pack.
-- **Inspect preview frequencies over time** displays the last audition.
-  Select a moment with the time slider or tap the plot. The graph waveform,
-  spectrum and numeric table always describe the base response.
+- **Graph** synthesizes moving tones, fast changes, short attacks and noise.
+  Change **Fast detail**, **Attacks** or **Noise bands**, then play it again.
+  Driving frequency changes speed and duration together from ¼× to 4×.
+  Previews last up to four seconds.
+- **Save graph** keeps the graph, source credits and any layer edits. Frequency
+  stays external. **Save response** captures the drive and preview settings.
+  **Save graph WAV** renders the adjusted preview at 44.1 kHz, 24-bit.
+- **Save offline player** makes one HTML file with the graph, layer edits,
+  drive, renderer and credits. Open it in a browser and press **Play graph**.
+  Use **Open graph** to try another graph JSON file at its reference drive.
+  The player has no media files, recording decoder or network dependency.
+- **Original** plays the separately credited CC0 excerpt at its recorded
+  speed. The browser requests recording data only for an explicit comparison
+  or original download. This option appears when a verified pack is present.
+- **Compare methods** exposes the compact **Modal probe** and, with a pack,
+  **Source mix**. Lower **Source texture** to isolate energy near the modal
+  peaks. **Save original WAV** preserves the source samples and credits.
+- **Inspect preview frequencies over time** shows what you just heard.
+  Choose a moment with the time slider or tap the plot. The modal waveform,
+  spectrum and numeric table describe the fixed-frequency response.
 
-The 32 original studies are simulations. Their graph parameters and study
-tags shape the excitation, including sustained air, contact noise and
+With the base specification installed, a downloaded fitted graph works
+independently of Vibes, a network, a twin or any recording.
+
+```sh
+ho-sound audition fsd-bark-100032.graph.json --out bark.wav
+```
+
+The 32 original studies are hand-authored simulations. Their graph parameters
+and study tags shape the excitation, including sustained air, contact noise and
 repeated impacts. They have no source recording. See the
 [rendering methods and verification steps](docs/listening.md).
 
@@ -144,9 +155,10 @@ as `ho-sound`.
 
 | Path | Response |
 | --- | --- |
-| `/api/v1/complexes` | Source graphs, compiled parameters, geometry provenance and named positions |
+| `/api/v1/complexes` | Full streamed catalogue with graphs and positions (about 194 MB). Prefer the index for browsing. |
 | `/api/v1/complexes?view=index` | Compact search index and mode weights without full graphs |
 | `/api/v1/complexes?slug=fsd-bark-100032` | One complete graph, upstream rights and analysis settings |
+| `/api/v1/player` | [Offline HTML player](https://vibes-lab.madfam.io/api/v1/player) for Vibes graph files. The lab inserts your selected graph locally when you choose **Save offline player**. |
 | `/api/v1/excerpts?slug=fsd-bark-100032` | Source, creator, licence, graph and PCM digests, half-open frame interval, bit depth, channels, rate and the WAV path |
 | `/api/v1/excerpts/<sha256>.wav` | Original PCM excerpt with embedded credit and a link to its descriptor. Immutable, addressed by the digest of the credited WAV. |
 | `/api/v1/nodes` | Native graph vocabulary with typed input sockets, outputs and parameter kinds |
@@ -171,13 +183,30 @@ export PYTHONPATH=vendor/spec/src
 .venv/bin/python stage.py
 .venv/bin/python -m unittest -q
 .venv/bin/python -m graph_census.cli projects --list --gate projects/graph-waiting.json
-node --test test_preview.cjs test_spectral.cjs
+PYTHON=.venv/bin/python node --test test_preview.cjs test_spectral.cjs test_native.cjs
 ```
 
 The [release check](stage.py) verifies the public licence notices, the compiled
 sound graphs and every guitar position. The image prepares the full catalogue
 once and verifies an instrument-only input directory against the complete bank.
-The service checks the snapshot revision before loading it. A release builds from the repository
+The service checks the snapshot revision and graph spans before loading the
+compact index. A detail request reads one graph and verifies its digest. Bulk
+reads stream the same canonical JSON in bounded chunks.
+
+For a standalone image with no recording downloads or media pack, build the
+graph target from a recursive checkout.
+
+~~~sh
+docker build --target graph --build-arg VIBES_REVISION="$(git rev-parse HEAD)" -t vibes-graph .
+docker run --rm -p 127.0.0.1:8080:8080 vibes-graph
+~~~
+
+The default public image adds the optional comparisons. It verifies the locked
+graph digests, coverage, per-file hashes and credits against the prepared
+catalogue before publication. Both variants keep a single indexed copy of the
+fitted graphs and the small instrument inputs needed for retuning.
+
+A release builds from the repository
 root with both submodules checked out. The [manual workflow](.github/workflows/build-deploy.yml)
 checks the main revision, signs the image and records its digest. The
 [Enclii manifest](enclii.yaml) assigns both hosts to the same `vibes` service.

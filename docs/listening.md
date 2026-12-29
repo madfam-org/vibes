@@ -1,33 +1,79 @@
 # Listening to a sound hyperobject
 
-A [study](https://vibes-lab.madfam.io/#fsd-bark-100032) has a native graph
-and a resolved frequency response. A recorded study also has a credited
-excerpt and a source-assisted model. The lab plays one short preview on
-request. Pairing with a guitar twin and export to Nuit.one use only the
-original graph contract.
+Play a sound from the [collection](https://vibes-lab.madfam.io/) or open its
+graph. The list and the graph start with the same native model. Musical
+performance and instrument bank playback belong to [Nuit One](https://nuit.one).
+Vibes gives short, single previews.
 
-## What the three buttons mean
+## What you hear
 
 | Control | Input | When you change frequency |
 | --- | --- | --- |
-| Model | A graph and the corresponding excerpt | Speed and pitch change together. The texture control sets how much of the residual spectrum to include. |
-| Original | Only the original excerpt | Stays at the recorded speed, including when the probe changes. |
-| Graph only | The graph response and authored study parameters | Each mode follows the drive, its own gain and decay, and the graph’s preview settings. |
+| Graph | The fitted graph alone | Speed, pitch and duration change together. |
+| Original | The separately credited CC0 interval | Stays at the recorded speed. |
+| Modal probe | The graph’s compact fixed-frequency response | Each mode follows the drive, gain and estimated decay. |
+| Source mix | The recording and the graph’s modal bands | Speed and pitch change together. Source texture controls the remaining energy. |
 
-Try [the piccolo](https://vibes-lab.madfam.io/#vsco-piccolo-sustain-g6-9509e21)
-at its initial frequency. Compare **Model** at 100% with **Original**. Next
-move **Texture** to 0%. Listen for the effect of removing breath and other
-energy outside the mode bands. **Graph only** gives the independent
-approximation. The two graph plots and mode table describe that base
-response before preview modulation.
+Try [the piccolo](https://vibes-lab.madfam.io/#vsco-piccolo-sustain-g6-9509e21).
+Lower **Noise bands** and play **Graph** again. Try the same experiment with
+**Attacks** on [a bark](https://vibes-lab.madfam.io/#fsd-bark-100032).
+Reset the inputs before comparing the graph with **Original**. Listen for
+how quickly the sound starts and how the harmonics change. Then open
+**Compare methods** to hear the smaller **Modal probe**. The modal plots
+and table describe that base response.
 
-A reference frequency is the lowest retained peak in the graph. For noisy
-sounds, it may have little relation to perceived pitch. The starting pitch
-of the recording stays intact even if the estimated fundamental is imperfect.
+## Independent graph synthesis
 
-## How the model works
+The 1,127 fitted graphs use 12 connected nodes. The six-node modal branch
+still supplies the resonator and attack. Two oscillator banks describe
+sustained tones and fast details. Short bursts capture transients. Seeded
+noise across 48 bands supplies texture. A shared level contour preserves
+changes in loudness. These meet in the final synthesis node. For stereo,
+each oscillator has an amplitude and phase per channel. Noise bands
+include left/right coherence. See the [fit](../projects/docs/importer/README.md)
+and [control layout](https://github.com/madfam-org/hyperobjects-spec/blob/main/docs/SOUND_COMPLEXES.md).
 
-1. The browser requests the excerpt on first listen. It checks the SHA-256
+The [worker](../web/listen-worker.js) passes only nodes, connections, rate,
+frequency ratio and layer settings to the [renderer](../web/native.js).
+There is no recording decoder in the graph branch. The original signal
+is never used as a fallback. Once the selected graph and renderer have
+loaded, audition and graph WAV export can run with the network disconnected.
+
+### Take the graph offline
+
+Choose **Save offline player** in a study. The browser adds the
+edited graph and current drive to the [player](../web/player.js) locally.
+Open the downloaded HTML file in a browser. **Play graph** synthesizes the
+sound from its nodes. **Save graph** extracts the independent definition
+at its reference frequency. **Open graph** reads another graph
+from disk, up to 2 MB. It never uploads the file. The player includes
+the same transform, resampling and synthesis code as the lab. The download
+contains the readable source, local fonts and notices. Its content policy
+blocks network access. A saved player remembers the frequency and vibrating
+length of a plucked string. Opening a raw graph uses its own reference or
+the lab defaults of 220 Hz for a tine or pluck and 650 mm for a string.
+
+### Levels and export
+
+Each fitted graph renders at 44,100 Hz. The shared resampler converts to the
+device rate. **Save graph WAV** exports the current preview as 24-bit PCM.
+The file carries RIFF INFO tags with the graph identity, render settings,
+calibration credit and source frame interval. A common monitor gain keeps
+channel balance intact after layer changes.
+**Save graph** writes the independent controls with any layer trims, bounded
+at −96 dB, at the graph's reference frequency. The drive belongs to
+**Save response**. A reference is the lowest retained modal peak and can
+differ from the perceived pitch. A fitted model approximates one interval.
+Its generated noise, shortened transients and quantized controls limit
+fidelity. It cannot recover the exact samples or predict every vibration
+of an object.
+
+## Optional source comparison
+
+The browser requests media only for **Original**, **Source mix** and
+**Save original WAV**. Source mix follows these steps.
+
+1. The browser requests the excerpt on first comparison. It checks the SHA-256
    of the WAV and reads the signed PCM at the source rate, channel by channel.
    The current pack uses 44.1 kHz mono or stereo and 16 or 24 bits per sample.
    It checks the PCM limits and sets aside any substantial steady offset.
@@ -44,22 +90,22 @@ of the recording stays intact even if the estimated fundamental is imperfect.
    signals. Both retain phase. Inverse transforms and weighted overlap-add
    reconstruct the resonance and texture signals. Four overlapping squared
    Hann windows sum to 1.5. The worker corrects for that gain.
-5. **Model** sums the first signal and the chosen fraction of the second.
+5. **Source mix** sums the first signal and the chosen fraction of the second.
    At 100% these contributions and the separate offset reconstruct the
    source samples. This uses information from the recording. It does not
    establish that the reduced modal graph predicts the waveform.
 
-The model uses the ratio of the drive to the graph’s reference frequency.
+Both Graph and Source mix use the ratio of the drive to the graph’s reference frequency.
 A windowed-sinc resampler lowers its cutoff before downsampling. It uses a
 Blackman–Harris window and exact fractional positions for common device
-rates. Outside ¼× to 4×, use **Graph only**. A slowed preview exceeding
+rates. Outside ¼× to 4×, use **Modal probe**. A slowed preview exceeding
 four seconds retains the strongest 10 ms interval. Accelerating a sound can
 remove upper frequencies to avoid aliasing.
 
 ## What changes during playback
 
-**Original** bypasses the decomposition and tuning. Both auditions use
-the same monitoring rules (`centered-v1` in the saved response).
+**Original** bypasses the decomposition and tuning. Both source comparisons use
+the same monitoring rules.
 
 - A constant shift away from zero can use up playback headroom. For each
   channel the lab checks that the absolute mean exceeds 10% of the RMS and
@@ -73,11 +119,11 @@ the same monitoring rules (`centered-v1` in the saved response).
   distortion or tell us what the peaks originally sounded like. The lab
   leaves those peaks as recorded.
 
-Both auditions share a gain derived from the centered source, with a
+The two source comparisons share a gain derived from the centered source, with a
 further reduction if necessary to keep
 the peak at or below 0.125 and RMS at or below 0.025. A short taper at
 each edge limits clicks. The same gain applies to both channels.
-**Save WAV** skips those monitoring adjustments and preserves every
+**Save original WAV** skips those monitoring adjustments and preserves every
 selected integer sample.
 
 ## Original studies
@@ -105,20 +151,71 @@ the inspector sums power across channels. The bin center is an estimate
 with the displayed frequency spacing. The slider only moves the analysis
 cursor.
 
+## Fidelity of the fitted graphs
+
+We measured the same 1,127 intervals used for calibration. The two
+renderers received the graph controls or the old modal response, with
+no recording location or samples. Only after both renders finished did
+the scoring process read the verified CC0 interval. Each graph was
+rendered at its reference frequency with default layer gains.
+
+| Family | Intervals | Modal spectral error | Graph spectral error |
+| --- | ---: | ---: | ---: |
+| Instruments | 500 | 0.7005 | 0.0221 |
+| Nature | 250 | 1.0923 | 0.0469 |
+| Animals | 250 | 1.1297 | 0.0361 |
+| Voices | 127 | 1.1854 | 0.0468 |
+| All | 1,127 | 0.9373 | 0.0335 |
+
+For each method, align the starts and use the reference duration and
+channel count. The mono modal response may need duplication, zero padding
+or trimming. Native graphs must match both dimensions exactly. Apply the
+lab's steady offset correction and edge tapers to the reference. Normalize
+each signal to unit energy with one gain for both channels. For each of
+three periodic Hann windows (256, 1,024 and 4,096 samples, 75% overlap),
+divide the norm of the difference in STFT magnitudes by the norm of the
+reference magnitudes. Average the three ratios, then average across
+intervals with equal weight. Zero means equal magnitudes. Errors may
+exceed one.
+
+Every fitted graph reduced that error. Mean error fell by 96.4%.
+The median graph error was 0.0278 and the 95th percentile was 0.0793.
+Across the collection, the weighted absolute level difference in 64 mel
+bands fell from 12.88 to 0.18 dB.
+For the 500 stereo intervals the mean absolute error in interchannel
+cosine similarity fell from 0.5183 to 0.0008.
+
+These numbers measure reconstruction at one drive. They cannot establish
+perceptual equivalence or predict a different performance. Listen to
+[crackling fire](https://vibes-lab.madfam.io/#fsd-fire-147252) for the
+largest remaining spectral error (0.1563) and to
+[a cymbal crash](https://vibes-lab.madfam.io/#vsco-crash-mf-a-32bdfa9)
+for a difficult stereo transient. The 32 hand-authored studies have no
+recorded reference and are excluded from these scores.
+
 ## Reproduce the checks
 
 From a [local checkout](../README.md#run-locally) with Python and Node.js,
-run the short offline suite and then the full audit with an
+run the short offline suite and then both audits with an
 [external media pack](../README.md#optional-reference-audio).
 
 ```sh
 export PYTHONPATH=vendor/spec/src
-node --test test_preview.cjs test_spectral.cjs
+PYTHON=.venv/bin/python node --test test_preview.cjs test_spectral.cjs test_native.cjs
 .venv/bin/python audit_audio.py "$HOME/vibes-excerpts"
+# Only the independent comparison audit needs NumPy.
+.venv/bin/python -m pip install numpy==1.26.4
+.venv/bin/python audit_native.py "$HOME/vibes-excerpts" > graph-comparison.csv
 ```
 
-The full audit rechecks pack coverage and file digests and resolves each
-native graph. For each recorded study it compares all reconstructed samples
+[The independent comparison](../audit_native.py) runs the browser DSP in a
+[separate Node process](../audit_native.cjs). Its CSV includes the graph,
+source and excerpt hashes, the metrics above and cosine similarities for
+the waveform and 221-sample energy contour. Use
+`--slug fsd-bark-100032` for one study. Full runs check exact coverage.
+
+[The source comparison audit](../audit_audio.py) rechecks pack coverage and file digests and resolves each
+native graph. For each recorded study it compares all source mix samples
 with the original before gain and fades, at the native rate and default
 drive. It counts differences of at least half an integer sample step. It
 also counts steady offsets and possible clipping and checks the monitored

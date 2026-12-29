@@ -1,5 +1,7 @@
 **
 !server.py
+!library.py
+!offline.py
 !capture.py
 !excerpts.py
 !excerpts.sha256
