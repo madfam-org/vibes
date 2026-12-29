@@ -58,7 +58,7 @@ microphone, cookies or third-party requests.
 | Save graph | The reusable node definition, layer edits, MIT notice and any source provenance. Tuning and fret choices stay external. |
 | Save response | One simulated result at the chosen inputs and its preview settings. Recorded studies include attribution. Independent probes stay out of instrument banks. |
 | Save graph WAV | An independent 24-bit render at 44.1 kHz with settings, graph identity and calibration credits. |
-| Save offline player | A browser file with the selected graph, its edited layers, drive and renderer. It can also open a Vibes graph from disk. |
+| Save offline player | A browser file with the selected graph, its edited layers, drive and renderer. Open a local graph, vary the drive and layers, then save a new graph or WAV. |
 | Save original WAV | A recording’s selected frames at their native sample rate, bit depth and channel count. Source and dataset credits travel in the file. |
 | Export for Nuit.one | An `instrument.sound.v1` bank covering every compatible graph and every playable position on the configured twin at the chosen tuning. |
 
@@ -66,7 +66,14 @@ Recording-based studies estimate spectral peaks and decay from an excerpt.
 Their reference is the lowest retained peak, which may differ from the
 physical fundamental. The browser renders one preview at a time. The
 graph plots and mode table show the base response. The preview inspector
-shows the actual rendered signal over time.
+shows the actual rendered signal over time. A maker can also inspect stored
+values directly in a layer, before playing a sound. Changing layers keeps
+the cursor as close as possible to the same instant.
+
+Visitors can check how closely a fitted graph matches its source. The
+lab shows measured errors for the published controls only. It checks the
+identity of the graph before showing the results. An unavailable report
+or recording must never prevent a graph from playing.
 
 Every preview starts with the independent graph. The fitted graphs join
 moving tones, short attacks, a seeded noise field and a level contour to
@@ -82,10 +89,12 @@ name with the physical quantity a person can change.
 
 ## Evidence on Hand
 
-- The [expanded collection](https://github.com/madfam-org/sound-hyperobjects/tree/aaa149561cced3fd0f32162c272d32a0f77d7b4b)
+- The [expanded collection](https://github.com/madfam-org/sound-hyperobjects/tree/15957ea47402ed96f815e6eb84549ed273a3b9de)
   contains 1,159 graphs. There are 32 hand-authored studies, 500 derived
   from VSCO 2 CE and 627 from Freesound via FSD50K. Each source recording
   is CC0. FSD50K curation retains [separate CC BY 4.0 credit](NOTICE).
+- The [measurement table](docs/fidelity.csv) pairs the graph and reference
+  digests with level, timing, spectral and stereo comparisons.
 - Compare the [three vowels](https://vibes-lab.madfam.io/?q=vowel) at 154 Hz
   to hear how changing the balance of harmonics changes the sound.
 - In [Finger pluck](https://vibes-lab.madfam.io/#finger-pluck), choose

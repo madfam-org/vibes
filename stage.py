@@ -9,6 +9,7 @@ from pathlib import Path
 from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import bank_from_catalog, build_bank, iter_catalog
 
+from check_fidelity import read_results
 from excerpts import Excerpts, digest
 from library import Library
 from offline import template as offline_player
@@ -16,6 +17,7 @@ from offline import template as offline_player
 ROOT = Path(__file__).resolve().parent
 COMMONS = ROOT / "projects"
 PACK = ROOT / "vendor/twins/fretted-neck-assembly/classical-650"
+REPORT = ROOT / "docs/fidelity.csv"
 
 
 def _prepare_release(output: Path, library: Library, bank: dict):
@@ -32,6 +34,16 @@ def _prepare_release(output: Path, library: Library, bank: dict):
     library.save(output, os.environ.get("VIBES_REVISION", ""))
 
 
+def check_measurement(row, source, graph_hash):
+    """Reject stale measurements when preparing a new catalogue, even without media."""
+    origin = source["graph"]["meta"]["provenance"]
+    analysis = origin["analysis"]
+    if (not row or row["graph_sha256"] != graph_hash or row["source_sha256"] != origin["sha256"]
+            or int(row["frames"]) != analysis["end_frame"] - analysis["start_frame"]
+            or int(row["channels"]) != analysis["channels"]):
+        raise ValueError(f"Measurement does not match {source['slug']}.")
+
+
 def check(prepare_release: Path | None = None):
     for path in (PACK / "NOTICE.md", PACK.parents[1] / "CERN-OHL-W-2.0.txt",
                  ROOT / "vendor/spec/LICENSE", ROOT / "NOTICE", ROOT / "LICENSE",
@@ -39,6 +51,7 @@ def check(prepare_release: Path | None = None):
                  ROOT / "web/index.html", ROOT / "web/style.css", ROOT / "web/app.js",
                  ROOT / "web/landing.html", ROOT / "web/landing.css", ROOT / "web/preview.js",
                  ROOT / "web/collection.js", ROOT / "web/collection.css",
+                 ROOT / "web/graph-files.js", ROOT / "web/frames.js", ROOT / "web/frames.css",
                  ROOT / "web/listen.js", ROOT / "web/listen-worker.js", ROOT / "web/spectral.js",
                  ROOT / "web/native.js", ROOT / "web/dsp.js", ROOT / "library.py"):
         if not path.is_file() or not path.stat().st_size:
@@ -46,6 +59,7 @@ def check(prepare_release: Path | None = None):
     notice = (COMMONS / "LICENSE").read_text().strip()
     offline_player()
     library = Library()
+    scores = read_results(REPORT) if prepare_release is not None else {}
     count = 0
     selected = []
     checked = set()
@@ -72,8 +86,12 @@ def check(prepare_release: Path | None = None):
                 selected.append(source)
             if stream is not None:
                 origin = digest((COMMONS / slug / "sound.graph.json").read_bytes())
+                if meta.get("provenance"):
+                    check_measurement(scores.pop(slug, None), source, origin)
                 library.add(source, stream, graph_digest=origin)
             count += 1
+    if scores:
+        raise ValueError("Measurements include studies absent from the fitted graphs.")
     if excerpts:
         if checked != excerpts.items.keys():
             raise ValueError("The excerpt pack and graph set disagree.")
@@ -92,6 +110,10 @@ def verify_excerpts(prepared: Path):
     library = Library.open(prepared, os.environ["VIBES_REVISION"])
     excerpts = Excerpts(Path(os.environ["VIBES_EXCERPTS"]), COMMONS, graph_digests=library.origins)
     excerpts.check(library[slug] for slug in library.spans)
+    scores = read_results(REPORT)
+    if scores.keys() != excerpts.items.keys() or any(
+            scores[s]["excerpt_sha256"] != item["sha256"] for s, item in excerpts.items.items()):
+        raise ValueError("Measurement references do not match the approved comparison pack.")
 
 
 if __name__ == "__main__":

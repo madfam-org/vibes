@@ -1,5 +1,6 @@
 """Offline pack and HTTP contract tests using generated PCM only."""
 
+import csv
 import io
 import json
 import os
@@ -15,6 +16,7 @@ import capture
 import excerpts
 import server
 import stage
+from check_fidelity import HIGHER, LOWER
 from projects.docs.importer import sources
 
 
@@ -68,6 +70,55 @@ class CaptureTest(unittest.TestCase):
                 capture.excerpt(raw, dict(credit, **changes))
         with self.assertRaises(ValueError):
             capture.excerpt(raw[:-10], credit)
+
+    def test_reusable_comparisons_check_samples_frames_format_and_attribution(self):
+        raw, credit = fixture(2, 3)
+        wav, item = capture.excerpt(raw, credit)
+        capture._check_clip(wav, item, credit)
+        for key, value in (("pcm_sha256", "0"*64), ("source_sha256", "0"*64), ("bits", 16),
+                           ("start_frame", 3), ("end_frame", 8), ("channels", 1), ("rate_hz", 48000)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                capture._check_clip(wav, {**item, key: value}, credit)
+        with self.assertRaises(ValueError):
+            capture._check_clip(wav, item, dict(credit, creator="A different creator"))
+        with self.assertRaises(ValueError):
+            capture._check_clip(wav, item, dict(credit, licence="CC-BY-4.0"))
+        with self.assertRaises(ValueError):
+            capture._check_clip(wav[:48] + b"\x00" + wav[49:], item, credit)
+
+    def test_only_graph_binding_can_change_in_a_reused_pack(self):
+        raw, credit = fixture()
+        wav, item = capture.excerpt(raw, credit)
+        old = {"fixture": {**item, "graph_sha256": "a"*64}}
+        rows = {"fixture": {"graph_sha256": "b"*64}}
+        updated = {"fixture": {**item, **rows["fixture"]}}
+        payload = (json.dumps(updated, sort_keys=True, separators=(",", ":"))+"\n").encode()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            previous, output = root / "old", root / "new"
+            previous.mkdir()
+            output.mkdir()
+            lock = root / "excerpts.sha256"
+            lock.write_text(sources.sha(payload)+"\n")
+            index = previous / "index.json"
+            original = previous / (item["sha256"] + ".wav")
+            with patch.object(capture, "LOCK", lock), patch.object(capture, "_credit", return_value=credit):
+                index.write_text("{}")
+                with self.assertRaisesRegex(ValueError, "set changed"):
+                    capture._reuse(previous, output, rows)
+                index.write_text(json.dumps({"fixture": {**item, "start_frame": 0}}))
+                with self.assertRaisesRegex(ValueError, "pack digest"):
+                    capture._reuse(previous, output, rows)
+                index.write_text(json.dumps(old))
+                original.write_bytes(wav[:-1])
+                with self.assertRaisesRegex(ValueError, "truncated"):
+                    capture._reuse(previous, output, rows)
+                self.assertFalse(list(output.iterdir()))
+                original.write_bytes(wav)
+                capture._reuse(previous, output, rows)
+            self.assertEqual((output / "index.json").read_bytes(), payload)
+            self.assertEqual((output / original.name).read_bytes(), wav)
+            self.assertEqual(json.loads(index.read_bytes()), old)
 
     def test_source_lock(self):
         rows = sources.read_lock()
@@ -149,6 +200,28 @@ class ExcerptApiTest(unittest.TestCase):
             library.add(self.row, stream, graph_digest=self.item["graph_sha256"])
         library.save(prepared, os.environ["VIBES_REVISION"])
         self.graph.unlink()
+        # Match this synthetic pack with its own report, independent of the public catalogue.
+        report = self.root / "fidelity.csv"
+        self.enterContext(patch.object(stage, "REPORT", report))
+        score = {"slug": "tone", "frames": 7, "channels": 1,
+                 "source_sha256": self.credit["sha256"], "graph_sha256": self.item["graph_sha256"],
+                 "excerpt_sha256": self.item["sha256"]}
+        for kind in ("modal_", "native_"):
+            score.update({kind + key: 0 for key in LOWER})
+            score.update({kind + key: 1 for key in HIGHER})
+
+        def write_report(row):
+            with report.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=score)
+                writer.writeheader()
+                writer.writerow(row)
+
+        for change in ({"slug": "other"}, {"excerpt_sha256": "0" * 64}):
+            with self.subTest(change=change):
+                write_report({**score, **change})
+                with self.assertRaisesRegex(ValueError, "Measurement references"):
+                    stage.verify_excerpts(prepared)
+        write_report(score)
         stage.verify_excerpts(prepared)
         self.app = server.create_app(self.root, prepared=prepared)
         self.assertEqual(self.request(excerpts.PREFIX + "/" + self.item["sha256"] + ".wav"), self.wav)

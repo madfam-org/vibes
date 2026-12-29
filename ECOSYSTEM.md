@@ -14,6 +14,8 @@ the MIT graphs through the pinned `projects/` submodule. Vibes renders these
 graphs independently in the browser. The [offline player](https://vibes-lab.madfam.io/api/v1/player)
 uses the same synthesis code. Original CC0 intervals are separately credited,
 optional comparisons. Recordings stay outside both repositories.
+The [measurement table](docs/fidelity.csv) links graph, source and
+excerpt digests. The lab serves a score only for a matching graph.
 
 The [shared specification](https://github.com/madfam-org/hyperobjects-spec)
 pairs compatible graphs with named targets on the guitar twin. The two pluck

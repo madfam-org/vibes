@@ -17,6 +17,8 @@ from excerpts import Excerpts
 from projects.docs.importer.analysis import decode
 from stage import COMMONS, ROOT
 
+WINDOWS = (256, 1024, 4096)
+
 
 def reference(raw):
     """Match the lab's monitor at native rate. Absolute playback gain cancels later."""
@@ -61,29 +63,82 @@ def mel():
     return np.maximum(0, np.minimum(left, right))
 
 
-def compare(x, y):
+def timing(x, y):
+    """Compare energy distributions in time, keeping both channels on the same clock."""
+    def distribution(signal):
+        cumulative = np.cumsum(np.sum(signal**2, axis=1))
+        return cumulative / max(float(cumulative[-1]), 1e-30)
+
+    a, b = distribution(x), distribution(y)
+    ms = 1000 / 44100
+    return {
+        "energy_distance_ms": float(np.sum(np.abs(a-b)) * ms),
+        "first_tenth_error_ms": float(abs(np.searchsorted(a, .1) - np.searchsorted(b, .1)) * ms),
+    }
+
+
+def high_band(spectrum, n):
+    """8–20 kHz power in dB relative to total frame power, pooled over time and channels."""
+    hz = np.fft.rfftfreq(n, d=1/44100)
+    power = np.sum(spectrum**2, axis=(0, 1))
+    # A one-sided transform represents DC and Nyquist only once.
+    power[[0, -1]] *= .5
+    share = np.sum(power[(hz >= 8000) & (hz < 20000)]) / max(float(power.sum()), 1e-30)
+    return float(10*np.log10(max(share, 1e-8)))
+
+
+def align(x, y):
     # Preserve time alignment and stereo. The old modal probe was mono, often
     # shorter than the reference. Only that baseline gets duplication or padding.
     if y.shape[1] == 1 and x.shape[1] == 2:
         y = np.repeat(y, 2, axis=1)
     if len(y) != len(x):
         y = np.pad(y[:len(x)], ((0, max(0, len(x)-len(y))), (0, 0)))
-    x, y = unit(x), unit(y)
+    return y
+
+
+def spectral_error(a, b):
+    return float(np.sqrt(np.sum((a-b)**2)/np.sum(a*a)))
+
+
+def mean_sensitivity(x, y):
+    """Repeat only the spectral measurement after removing each channel mean."""
+    y = align(x, y)
+    x = unit(x-x.mean(axis=0))
+    y = unit(y-y.mean(axis=0))
+    if not np.any(x):
+        raise ValueError("The reference is constant after centering.")
+    return fmean(spectral_error(magnitude(x, n), magnitude(y, n)) for n in WINDOWS)
+
+
+def mean_ratio(x):
+    """RMS of the per-channel means relative to the RMS of the monitored reference."""
+    return float(np.sqrt(np.mean(x.mean(axis=0)**2)/np.mean(x*x)))
+
+
+def compare(x, y, *, diagnostics=False):
+    x, y = unit(x), unit(align(x, y))
     errors = []
-    for n in (256, 1024, 4096):
+    extra = timing(x, y) if diagnostics else {}
+    for n in WINDOWS:
         a, b = magnitude(x, n), magnitude(y, n)
-        errors.append(float(np.sqrt(np.sum((a-b)**2)/np.sum(a*a))))
+        errors.append(spectral_error(a, b))
         if n == 1024:
             m, p = (np.sqrt(np.mean(s*s, axis=1) @ mel()) for s in (a, b))
             floor = m.max()*.001
             difference = np.abs(20*np.log10(np.maximum(m, floor)/np.maximum(p, floor)))
             weighted = float(np.sum(m*difference)/np.sum(m))
+        if diagnostics and n == 4096:
+            reference_db = high_band(a, n)
+            extra["high_band_db"] = high_band(b, n)
+            extra["high_band_delta_db"] = extra["high_band_db"] - reference_db
     return {
         "spectral_error": fmean(errors),
         "weighted_band_error_db": weighted,
         "envelope_similarity": similarity(contour(x), contour(y)),
         "waveform_similarity": similarity(x, y),
         "stereo_error": abs(similarity(x[:, 0], x[:, -1])-similarity(y[:, 0], y[:, -1])),
+        **extra,
     }
 
 
@@ -113,10 +168,12 @@ def measure(proc, source, recordings):
         raise ValueError(f"Invalid native rendering for {slug}")
     result = {"slug": slug, "family": settings["family"], "frames": len(x),
               "channels": x.shape[1], "graph_sha256": credit["graph_sha256"],
-              "source_sha256": credit["source_sha256"], "excerpt_sha256": credit["sha256"]}
+              "source_sha256": credit["source_sha256"], "excerpt_sha256": credit["sha256"],
+              "reference_mean_ratio": mean_ratio(x)}
     for key, signal in (("modal", baseline), ("native", model)):
-        for name, value in compare(x, signal).items():
+        for name, value in compare(x, signal, diagnostics=True).items():
             result[f"{key}_{name}"] = value
+        result[f"{key}_centered_spectral_error"] = mean_sensitivity(x, signal)
     return result
 
 
@@ -134,7 +191,7 @@ def audit(directory: Path, slugs: list[str]):
                 continue
             row = measure(proc, source, pack)
             if not stats:
-                writer = csv.DictWriter(sys.stdout, fieldnames=list(row))
+                writer = csv.DictWriter(sys.stdout, fieldnames=list(row), lineterminator="\n")
                 writer.writeheader()
             writer.writerow(row)
             stats.append(row)

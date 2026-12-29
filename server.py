@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import json
+import hashlib
 import logging
 import math
 import os
@@ -12,6 +12,7 @@ from functools import lru_cache
 from http import HTTPStatus
 from pathlib import Path
 from socketserver import ThreadingMixIn
+from threading import Lock
 from urllib.parse import parse_qsl
 from wsgiref.simple_server import WSGIServer, make_server
 
@@ -20,17 +21,21 @@ from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import bank_from_catalog, build_bank, iter_catalog, response
 from hyperobjects_sound.graph import SOUND_PACK
 
+from check_fidelity import read_results
 from excerpts import Excerpts, PREFIX
 from library import FullCatalogue, Library
 from offline import template as offline_player
 
 WEB = Path(__file__).resolve().parent / "web"
+REPORT = WEB.parent / "docs/fidelity.csv"
 STATIC = {
     "/index.html": "text/html; charset=utf-8",
     "/favicon.svg": "image/svg+xml",
     "/robots.txt": "text/plain; charset=utf-8",
     "/llms.txt": "text/plain; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
+    "/frames.js": "text/javascript; charset=utf-8",
+    "/graph-files.js": "text/javascript; charset=utf-8",
     "/listen.js": "text/javascript; charset=utf-8",
     "/listen-worker.js": "text/javascript; charset=utf-8",
     "/spectral.js": "text/javascript; charset=utf-8",
@@ -40,6 +45,7 @@ STATIC = {
     "/collection.js": "text/javascript; charset=utf-8",
     "/landing.css": "text/css; charset=utf-8",
     "/collection.css": "text/css; charset=utf-8",
+    "/frames.css": "text/css; charset=utf-8",
     "/style.css": "text/css; charset=utf-8",
 }
 JSON = "application/json"
@@ -131,8 +137,39 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         logging.warning("Original comparisons disabled. The excerpt pack failed verification.")
         excerpts = None
 
+    snapshot_lock = Lock()
+
     def sources():
-        return library if library is not None else _local_library(root, None if released else _source_stamp(root))
+        if library is not None:
+            return library
+        # On a cold local start several tabs may request the index together.
+        # lru_cache alone can compile the entire commons once per waiting tab.
+        with snapshot_lock:
+            return _local_library(root, None if released else _source_stamp(root))
+
+    @lru_cache(maxsize=1)
+    def scores():
+        # Never open a recording to serve measurements. A missing report
+        # affects this one route only, including in a graph-only build.
+        return read_results(REPORT)
+
+    def measurement(slug):
+        row = scores().get(slug)
+        if not row:
+            return None
+        catalogue = sources()
+        study = catalogue.get(slug)
+        if not study:
+            return None
+        if library is not None:
+            digest = library.origins[slug]
+        else:
+            folder = root if (root / "project.json").is_file() else root / study["slug"]
+            digest = hashlib.sha256((folder / "sound.graph.json").read_bytes()).hexdigest()
+        if digest != row["graph_sha256"]:
+            return None
+        return {**row, "frames": int(row["frames"]), "channels": int(row["channels"]),
+                "version": study["version"], "reference_hz": study["graph"]["meta"]["study"]["hz"]}
 
     @lru_cache(maxsize=8 if released else 0)
     def instrument(reference_hz: float):
@@ -196,7 +233,8 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         if path != "/ready":
             if not (landing or lab):
                 return send(421, {"error": "Unknown Vibes host."})
-            if landing and (path.startswith("/api/") or path.endswith(".js") or path == "/collection.css"):
+            if landing and (path.startswith("/api/") or path.endswith(".js")
+                            or path in ("/collection.css", "/frames.css")):
                 return send(404, {"error": "Use the lab at https://vibes-lab.madfam.io/"})
             if lab and path == "/landing.css":
                 return send(404, {"error": "Not found."})
@@ -259,6 +297,14 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                 count = len(excerpts.items) if excerpts else 0
                 return send(200, catalogue_bytes("view" in params),
                             extra=[("X-Vibes-Excerpts", str(count))])
+            if path == "/api/v1/fidelity":
+                params = _query(raw, "slug")
+                if "slug" not in params:
+                    raise BadQuery("Supply the graph slug.")
+                row = measurement(params["slug"])
+                if row is None:
+                    return send(404, {"error": "No reference measurement for this graph."})
+                return send(200, row)
         except BadQuery as exc:
             return send(400, {"error": str(exc)})
         except (OSError, ValueError, OverflowError, RecursionError):

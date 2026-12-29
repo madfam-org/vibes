@@ -3,14 +3,8 @@
 let context, active, worker, descriptor, quietUntil = 0;
 const recorded = row => catalog.excerpts && originOf(row) !== 'original';
 const fitted = row => row.graph.nodes?.some(n => n.type === 'resynthesize');
-const layerFields = {detail:['detailLevel','detailAmount'], attacks:['attackLevel','attackAmount'],
-  texture:['noiseLevel','noiseAmount']};
-
 function layerScale(key) {
-  const fraction = ui[layerFields[key][0]].valueAsNumber/100;
-  // Use the exact same dB steps as a saved graph.
-  const db = Number(Math.max(-96, 20*Math.log10(fraction)).toFixed(6));
-  return 10**(db/20);
+  return layerTrim(source.graph,ui,key).scale;
 }
 
 function previewSettings(row, response) {
@@ -24,21 +18,7 @@ function previewSettings(row, response) {
 }
 
 function graphForSaving() {
-  if (!fitted(source)) return source.graph;
-  const graph = structuredClone(source.graph);
-  const end = graph.nodes.find(node => node.id === graph.outputs.voice);
-  const trims = {};
-  for (const key of Object.keys(layerFields)) {
-    const layer = graph.nodes.find(node => node.id === end.inputs[key]);
-    const scale = layerScale(key);
-    if (scale === 1) continue;
-    const db = Math.max(-96, layer.params.gain_db+20*Math.log10(scale));
-    layer.params.gain_db = trims[key] = Number(db.toFixed(6));
-  }
-  if (Object.keys(trims).length) {
-    graph.meta.edits = {from:source.slug, version:source.version, layer_gains_db:trims};
-  }
-  return graph;
+  return trimmedGraph(source,ui);
 }
 
 function graphJob(row, rate, response, adjust) {
@@ -72,6 +52,7 @@ function creditFor(row) {
 function configureListening() {
   const compare = recorded(source);
   const native = fitted(source);
+  setFitReport(native ? source : null);
   ui.comparison.hidden = false;
   ui.format.hidden = !native;
   ui.alternatives.hidden = !native && !compare;
@@ -82,11 +63,7 @@ function configureListening() {
   ui.audition.classList.toggle('compare', native || compare);
   ui.texture.value = 100;
   ui.amount.value = '100%';
-  for (const [field,out] of Object.values(layerFields)) {
-    ui[field].value = 100;
-    ui[out].value = '100%';
-    ui[field].setAttribute('aria-valuetext', '100%');
-  }
+  resetLayerControls(ui, native ? source.graph : null);
   ui.format.textContent = '';
   ui.sourceNote.hidden = true;
   ui.sourceNote.textContent = '';
@@ -122,68 +99,11 @@ function listeningRange() {
       (recorded(source) ? ' Original stays at 1×.' : '');
 }
 
-function graphCredits(row, settings) {
-  const encoder = new TextEncoder();
-  const credit = row.graph.meta.provenance;
-  const notes = [
-    'Synthesized from the MIT sound graph '+row.slug+' v'+row.version+'.',
-    'https://github.com/madfam-org/sound-hyperobjects/tree/main/'+row.slug
-  ];
-  if (credit) {
-    const {start_frame, end_frame} = credit.analysis;
-    notes.push('Calibration source '+credit.library+' by '+credit.creator+' ('+credit.licence+')',
-      credit.url, credit.licence_url, credit.credits,
-      'Frames ['+start_frame+', '+end_frame+'). SHA-256 '+credit.sha256+'.');
-  }
-  const d = credit?.dataset;
-  if (d) notes.push(d.title+' by '+d.creator, d.source, d.licence, d.licence_url, d.changes);
-  notes.push('Graph render '+JSON.stringify(settings));
-  const fields = {INAM:row.slug+' (graph synthesis)', ISFT:'Vibes', ICMT:notes.filter(Boolean).join(' ')};
-  const chunks = Object.entries(fields).map(([key, value]) => {
-    const text = encoder.encode(value);
-    const size = text.length+1;
-    const chunk = new Uint8Array(8+size+size%2);
-    chunk.set(encoder.encode(key));
-    new DataView(chunk.buffer).setUint32(4, size, true);
-    chunk.set(text,8);
-    return chunk;
-  });
-  const header = encoder.encode('LIST    INFO');
-  new DataView(header.buffer).setUint32(4, 4+chunks.reduce((n,c) => n+c.length,0), true);
-  return new Blob([header,...chunks]);
-}
-
-function wavBlob(channels, credits) {
-  const count = channels.length, size = channels[0].length*3*count;
-  const bytes = new Uint8Array(44+size+size%2), header = new DataView(bytes.buffer);
-  const text = (at, tag) => bytes.set(new TextEncoder().encode(tag), at);
-  text(0,'RIFF'); text(8,'WAVEfmt '); text(36,'data');
-  header.setUint32(4, bytes.length+credits.size-8, true);
-  header.setUint32(16, 16, true);
-  header.setUint16(20, 1, true);
-  header.setUint16(22, count, true);
-  header.setUint32(24, 44100, true);
-  header.setUint32(28, 44100*3*count, true);
-  header.setUint16(32, 3*count, true);
-  header.setUint16(34, 24, true);
-  header.setUint32(40, size, true);
-  let cursor = 44;
-  for (let i = 0; i < channels[0].length; i++) {
-    for (const ch of channels) {
-      const sample = Math.round(8388607*ch[i]);
-      bytes[cursor++] = sample;
-      bytes[cursor++] = sample >> 8;
-      bytes[cursor++] = sample >> 16;
-    }
-  }
-  return new Blob([bytes,credits], {type:'audio/wav'});
-}
-
 function playerBlob(template, row, graph, settings) {
   const slot = 'id="documents">[]</script>';
   if (!template.includes(slot)) throw Error('The player is unavailable. Save the graph and try again.');
   const {speed, frequency_hz, length_mm} = settings;
-  const item = {name:row.name.en, slug:row.slug, graph,
+  const item = {name:row.name.en, slug:row.slug, version:row.version, graph,
     ...(speed ? {speed} : {drive:{frequency_hz,length_mm}})};
   const json = JSON.stringify([item]).replaceAll('<','\\u003c');
   return new Blob([template.replace(slot, () => 'id="documents">'+json+'</script>')], {type:'text/html'});
@@ -435,4 +355,65 @@ function inspectIfOpen() {
   const {channels, rate} = current;
   worker.postMessage({inspect:channels, rate}, channels.map(c => c.buffer));
   current.channels = null;
+}
+
+// Optional, precomputed reference measurements. This control never requests
+// media or sends the visitor's layer edits, tuning or preview to the server.
+function setFitReport(study) {
+  ui.fitReport.open = false;
+  ui.fitReport.hidden = !study;
+  ui.fitResults.hidden = true;
+  ui.fitRows.replaceChildren();
+  ui.fitStatus.textContent = '';
+  let loading = false;
+  ui.fitReport.ontoggle = async () => {
+    if (!ui.fitReport.open || !study || loading || !ui.fitResults.hidden) return;
+    loading = true;
+    ui.fitStatus.textContent = 'Reading measurements…';
+    try {
+      const result = await get('/api/v1/fidelity?slug='+encodeURIComponent(study.slug));
+      if (study !== source) return;
+      if (result.slug !== study.slug || result.version !== study.version ||
+          result.source_sha256 !== study.graph.meta.provenance.sha256) throw Error('Study changed.');
+      const rows = [
+        ['Spectral error', 'spectral_error', 4],
+        ['Band level error (dB)', 'weighted_band_error_db', 2],
+        ['Energy timing (ms)', 'energy_distance_ms', 3]
+      ];
+      const table = rows.map(([label,key,digits]) => {
+        const tr = document.createElement('tr');
+        const title = document.createElement('th');
+        title.textContent = label;
+        title.scope = 'row';
+        tr.append(title);
+        for (const model of ['native','modal']) {
+          const cell = document.createElement('td');
+          const value = result[model+'_'+key];
+          cell.textContent = value > 0 && value < 10**-digits ? '<'+(10**-digits).toFixed(digits) : value.toFixed(digits);
+          tr.append(cell);
+        }
+        return tr;
+      });
+      ui.fitRows.replaceChildren(...table);
+      ui.fitStatus.textContent = 'Measured at '+short(result.reference_hz)+' Hz with the published layers, before your edits.';
+      const delta = result.native_high_band_delta_db;
+      const original = result.native_high_band_db-delta;
+      ui.highBandResult.textContent = original < -60
+        ? 'The recording has very little energy between 8 and 20 kHz.'
+        : 'From 8 to 20 kHz, '+
+          (Math.abs(delta) < .005 ? 'the relative levels match within 0.01 dB.' :
+            'the graph has '+Math.abs(delta).toFixed(2)+' dB '+(delta > 0 ? 'more' : 'less')+
+            ' relative energy than the recording.');
+      ui.meanResult.hidden = !(result.reference_mean_ratio >= .05);
+      ui.meanResult.textContent = ui.meanResult.hidden ? '' :
+        'The recording has an offset of '+(result.reference_mean_ratio*100).toFixed(1)+
+        '% of its RMS level. Subtracting the average from each channel in both sounds gives a graph spectral error of '+
+        result.native_centered_spectral_error.toFixed(4)+'. Playback and the table use the original measurement settings.';
+      ui.fitResults.hidden = false;
+    } catch {
+      if (study === source) ui.fitStatus.textContent = 'Measurements unavailable for this version. You can still play the graph.';
+    } finally {
+      loading = false;
+    }
+  };
 }

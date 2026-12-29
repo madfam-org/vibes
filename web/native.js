@@ -317,7 +317,66 @@ const NativeSound = (dsp => {
     return dsp.monitor(result, deviceRate, source === full ? nominal : dsp.level(source));
   }
 
-  return {compile, prepare, render, authored};
+  // Decode a single time slice for inspection using the renderer's own graph
+  // traversal, field widths, units and timing. Never synthesize or fetch audio.
+  function readLayer(graph, id) {
+    const end = graph.nodes.find(node => node.id === graph.outputs.voice);
+    const key = Object.keys(end.inputs).find(k => end.inputs[k] === id);
+    if (!['steady','detail','attacks','texture','motion'].includes(key)) return null;
+    const program = compile(graph);
+    const {channels, levels, samples} = program.motion;
+    const {rows, size} = program[key];
+    const contour = key === 'motion';
+    const count = contour ? levels.length/2 : rows.length;
+    // Skip gaps when stepping between attacks. Pre-roll and tail windows
+    // overlap the signal even when their centers lie outside the interval.
+    const indices = Array.from({length:count},(_,i)=>i).filter(i => key !== 'attacks' || rows[i]);
+    function center(i) {
+      const k = indices[i];
+      return contour ? (k*32+Math.min(samples,k*32+32))/2/rate : (k-1)*size/(4*rate);
+    }
+    function nearest(seconds) {
+      let best = 0;
+      for (let i = 1; i < indices.length; i++) {
+        if (Math.abs(center(i)-seconds) < Math.abs(center(best)-seconds)) best = i;
+      }
+      return best;
+    }
+    const level = q => q === 511 ? null : -q/4;
+    function at(i) {
+      check(Number.isInteger(i) && i >= 0 && i < indices.length);
+      const k = indices[i];
+      if (contour) {
+        const q = 64*digit(levels,2*k) + digit(levels,2*k+1);
+        check(q <= 511);
+        const ramp = .3+.7*Math.min(1,center(i)*1000/program.attack);
+        return [{start:k*32, end:Math.min(samples,k*32+32), db:level(q), rms:amplitudes[q]*ramp}];
+      }
+      const row = rows[k];
+      if (key === 'texture') {
+        const power = q => q === 63 ? null : -1.5*q;
+        return bands.slice(0,-1).map((first, band) => ({
+          low:first*rate/size, high:bands[band+1]*rate/size,
+          db:Array.from({length:channels}, (_,c) => power(digit(row,band+c*48))),
+          coherence:channels === 2 ? (digit(row,band+96)-31)/31 : null
+        }));
+      }
+      const stride = 3+3*channels;
+      check(row.length%stride === 0);
+      const values = [];
+      for (let j = 0; j < row.length; j += stride) {
+        const controls = Array.from({length:channels}, (_,c) => {
+          const v = field(row,j+3+3*c);
+          return {db:level(v >> 9), degrees:360*(v & 511)/512};
+        });
+        values.push({hz:field(row,j)/10, controls});
+      }
+      return values;
+    }
+    return {key, channels, count:indices.length, center, nearest, at};
+  }
+
+  return {compile, prepare, render, authored, readLayer};
 })(typeof module !== 'undefined' ? require('./dsp.js') : VibesDSP);
 
 if (typeof module !== 'undefined') module.exports = NativeSound;

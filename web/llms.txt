@@ -6,10 +6,12 @@ for an instrument part or an independent frequency. The lab hosts the
 read-only API. Browse the four sound families, preview a vibration and inspect
 its graph. Native graphs synthesize their own previews. The separately credited
 CC0 excerpt and source mix are optional comparisons. Each original has its own
-creator and licence. Inspect the changing spectrum after any detail preview.
+creator and licence. Inspect stored layer values before listening, then
+inspect the changing spectrum after a preview.
 
-- [Full native graph catalogue, about 194 MB](https://vibes-lab.madfam.io/api/v1/complexes)
 - [Compact search index](https://vibes-lab.madfam.io/api/v1/complexes?view=index)
+- [Full native graph catalogue, large download](https://vibes-lab.madfam.io/api/v1/complexes)
+- [Graph accuracy at the reference drive](https://vibes-lab.madfam.io/api/v1/fidelity?slug=fsd-bark-100032)
 - [Offline browser player for Vibes graph files](https://vibes-lab.madfam.io/api/v1/player)
 - [Example excerpt with credit and WAV link](https://vibes-lab.madfam.io/api/v1/excerpts?slug=fsd-bark-100032)
 - [Listening methods](https://github.com/madfam-org/vibes/blob/main/docs/listening.md)

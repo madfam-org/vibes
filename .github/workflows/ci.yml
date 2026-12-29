@@ -25,12 +25,14 @@ jobs:
           python-version: '3.12'
       - name: Install image dependencies
         run: python -m pip install -r requirements.txt
+      - name: Install NumPy for synthetic measurement checks
+        run: python -m pip install numpy==1.26.4
       - name: Verify public inputs and match the Python reference bank
         run: |
           VIBES_REVISION="$GITHUB_SHA" python stage.py --prepare-release release
           python -m graph_census.cli projects --list --gate projects/graph-waiting.json
           python -m unittest -v
-          for file in web/*.js audit_audio.cjs audit_native.cjs; do node --check "$file"; done
+          for file in web/*.js audit_audio.cjs audit_native.cjs audit_render.cjs; do node --check "$file"; done
           node --test test_preview.cjs test_spectral.cjs test_native.cjs
       - name: Check production WSGI entry point
         run: |

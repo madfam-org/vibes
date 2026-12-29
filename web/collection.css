@@ -49,6 +49,7 @@
 #sourceNote{margin:8px 0 0}
 #format{font-weight:500;margin-bottom:14px}
 #layers label:not(:first-child){margin-top:3px}
+#layers input:disabled{cursor:default;opacity:.6}
 #alternatives{margin:8px 0 0;border-top:1px solid #b8aabb}
 #alternatives summary{color:var(--purple);padding:12px 0}
 #alternatives p{margin:9px 0 15px}
@@ -105,6 +106,17 @@
 
 #inspector p{font-size:15px;line-height:1.5;margin:0 0 16px;text-wrap:pretty}
 #measurement,#readout{color:var(--purple);font-weight:600}
+#fitReport{margin-top:0;border-top:0}
+#fitReport p{font-size:15px;line-height:1.5;margin:0 0 14px;text-wrap:pretty}
+#fitReport #fitStatus{padding-top:10px}
+#fitReport th:first-child{text-align:left;width:40%}
+#fitReport td{font-variant-numeric:tabular-nums}
+#fitReport tr>:nth-child(2){color:var(--forest);font-weight:700}
+#fitReport th,#fitReport td{vertical-align:middle;overflow-wrap:normal}
+@media(max-width:420px){
+  #fitReport th,#fitReport td{padding:10px 3px;font-size:14px}
+  #fitReport th:first-child{width:34%}
+}
 #timePlot{--scale:66px}
 .frequency-map{display:grid;grid-template-columns:calc(var(--scale) - 10px) minmax(0,1fr);gap:10px}
 .scale{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:14px}
