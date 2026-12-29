@@ -45,13 +45,15 @@ def main():
     dockerfile = Path("Dockerfile").read_text(encoding="utf-8")
     command, = [json.loads(line[4:]) for line in dockerfile.splitlines() if line.startswith("CMD ")]
     options = [arg for arg in command[1:-1] if not arg.startswith(("--bind=", "--workers=", "--timeout="))]
+    if "--no-control-socket" not in options:
+        raise RuntimeError("The production image must start without writing a control socket in the home directory.")
     timeout = 4
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen()
         fd = listener.fileno()
         args = [sys.executable, "-m", "gunicorn", *options, f"--bind=fd://{fd}",
-                "--no-control-socket", "--workers=1", f"--timeout={timeout}", command[-1]]
+                "--workers=1", f"--timeout={timeout}", command[-1]]
         with subprocess.Popen(args, pass_fds=(fd,)) as process:
             try:
                 check(listener.getsockname()[1], timeout)
