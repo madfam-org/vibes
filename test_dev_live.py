@@ -2,8 +2,11 @@
 
 import json
 import os
+from http.client import HTTPConnection
 from pathlib import Path
+from socket import create_connection
 from tempfile import TemporaryDirectory
+from threading import Thread
 import unittest
 from unittest.mock import Mock, patch
 
@@ -27,6 +30,23 @@ class PickerTest(unittest.TestCase):
     def setUp(self):
         self.base = server.create_app(ROOT / "projects")
         self.normal = policy(self.base)
+
+    def test_idle_browser_connection_does_not_block_the_next_request(self):
+        with server.local_server(0, self.base) as httpd:
+            self.assertEqual(httpd.server_address[0], "127.0.0.1")
+            thread = Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.02})
+            thread.start()
+            try:
+                with create_connection(httpd.server_address, timeout=3):
+                    client = HTTPConnection(*httpd.server_address, timeout=3)
+                    try:
+                        client.request("GET", "/health")
+                        self.assertEqual(json.load(client.getresponse())["status"], "ok")
+                    finally:
+                        client.close()
+            finally:
+                httpd.shutdown()
+                thread.join()
 
     def test_picker_config_targets_both_pages(self):
         config = json.loads((ROOT / ".impeccable/live/config.json").read_bytes())

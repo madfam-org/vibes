@@ -45,7 +45,8 @@
 #amount,#recording{color:var(--purple)}
 #comparison .ends{margin-top:-4px}
 #texture{height:44px}
-#mixHint,#format{font-size:15px;line-height:1.4;text-wrap:pretty}
+#mixHint,#format,#sourceNote{font-size:15px;line-height:1.4;text-wrap:pretty}
+#sourceNote{margin:8px 0 0}
 #mixHint{margin:10px 0}
 #graphOnly[aria-pressed=false]:not(:hover){background:white}
 .alternatives{display:grid;grid-template-columns:minmax(128px,1fr) auto;align-items:center;gap:18px}

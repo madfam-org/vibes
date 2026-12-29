@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {readPCM, splitBands, combineBands, resample, renderTake, level} = require('./web/spectral.js');
+const {readPCM, sourceQuality, splitBands, combineBands, resample, renderTake, level} = require('./web/spectral.js');
 const rate = 44100;
 const sine = (hz, n = rate) => Float32Array.from({length:n}, (_,i) => Math.sin(i*hz*2*Math.PI/rate));
 const power = signal => signal.reduce((p,x) => p+x*x,0)/signal.length;
@@ -67,7 +67,7 @@ test('resampler preserves in-band pitch and suppresses aliasing on acceleration'
 
 test('direct comparison ignores tuning, preserves stereo phase and shares headroom', () => {
   const channels = [sine(440),sine(440).map(x => -x * 0.25)];
-  const take = {channels, modes, rate, gain:level(channels)};
+  const take = {channels, modes, rate, bits:16};
   const original = renderTake(take,48000,2,0,true);
   assert.equal(take.bands,undefined);
   assert.equal(original[0].length,48000);
@@ -87,13 +87,55 @@ test('direct comparison ignores tuning, preserves stereo phase and shares headro
   }
 });
 
+test('persistent offsets do not consume headroom or change the archived samples', () => {
+  const channels = [sine(440).map(x => 0.36 + x / 100), sine(440).map(x => -0.1 - x / 200)];
+  const raw = channels.map(channel => channel.slice());
+  const take = {channels, modes, rate, bits:24};
+  const a = renderTake(take, rate, 1, 1, false);
+  const b = renderTake(take, rate, 1, 1, true);
+  const focused = renderTake(take, rate, 1, 0, false);
+  check(a);
+  check(b);
+  assert(take.gain > 20 * level(channels));
+  assert(take.quality.offsets[0] > 0.35 && take.quality.offsets[1] < -0.09);
+  for (let c = 0; c < 2; c++) {
+    assert(raw[c].every((x,i) => x === channels[c][i]));
+    const assembled = combineBands(take.bands[c], 1);
+    assert(assembled.every((x,i) => Math.abs(x - raw[c][i]) < 0.5 / 8388608));
+    assert(a[c].every((x,i) => Math.abs(x - b[c][i]) < 1e-7));
+    assert(Math.abs(a[c].reduce((v,x) => v+x,0) / rate) < 0.00005);
+    assert(power(focused[c]) > 0.0001);
+  }
+  assert(a[0].every((x,i) => Math.abs(x + 2*a[1][i]) < 1e-6));
+  const transient = new Float32Array(rate);
+  transient.fill(0.6, 0, 5000);
+  assert.equal(sourceQuality([transient],16).offsets[0],0);
+  const dc = {channels:[new Float32Array(rate).fill(0.5)], modes, rate, bits:16};
+  for (const original of [true,false]) {
+    assert.throws(() => renderTake(dc, rate, 1, 1, original), /No signal/);
+  }
+});
+
+test('potential clipping requires consecutive identical PCM limits on one channel', () => {
+  for (const bits of [16,24]) {
+    const top = 1 - 2 ** (1 - bits);
+    const run = (...columns) => sourceQuality(columns.map(c => Float32Array.from(c)),bits).longestRun;
+    assert.equal(run([0,top,-1,top,0,top],[top,top,0,0,0,0]),2);
+    assert.equal(run([top,top,top,-1,-1,0],[-1,-1,-1,-1,0,0]),4);
+    assert.equal(run([0,top,top,top]),3);
+    assert.equal(run([0.998,0.998,0.998]),0);
+  }
+});
+
 test('slower probes keep late transients audible within the four-second bound', () => {
   const clip = new Float32Array(rate * 4);
   clip.set(sine(2000,rate/2),rate*3);
-  const take = {channels:[clip], modes, rate, gain:level([clip])};
-  const out = renderTake(take,rate,0.25,1,false);
-  assert.equal(out[0].length,4*rate);
-  check(out);
+  const take = {channels:[clip], modes, rate, bits:16};
+  for (const [device, speed] of [[rate,0.25],[48000,0.251234],[96000,0.3918]]) {
+    const out = renderTake(take,device,speed,1,false);
+    assert.equal(out[0].length,4*device);
+    check(out);
+  }
 });
 
 test('time inspection distinguishes an evolving spectrum without stereo cancellation', () => {

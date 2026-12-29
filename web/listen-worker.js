@@ -19,7 +19,7 @@ async function loadTake(item, modes) {
   const id = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2,'0')).join('');
   if (id !== item.sha256) throw Error('The excerpt failed verification. Try Graph only.');
   const channels = readPCM(buffer, item);
-  cached = {id, channels, rate:item.rate_hz, gain:level(channels), modes};
+  cached = {id, channels, rate:item.rate_hz, bits:item.bits, modes};
   return cached;
 }
 
@@ -46,7 +46,7 @@ self.onmessage = async event => {
       take[slot] = {key, channels:renderTake(take, rate, ratio, mix, original)};
     }
     const channels = take[slot].channels.map(c => c.slice());
-    self.postMessage({channels}, channels.map(c => c.buffer));
+    self.postMessage({channels, quality:take.quality}, channels.map(c => c.buffer));
   } catch (error) {
     self.postMessage({error:error.message || 'Could not process the excerpt. Try Graph only.'});
   }
