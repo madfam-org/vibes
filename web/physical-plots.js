@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Every curve shares one sample clock. Only the vertical drawing scale is magnified.
+const PhysicalPlots = (() => {
+  const purple = '#58326f', green = '#1b5322', ink = '#111', gold = '#eebc15';
+  function plot(el) {
+    const w = el.clientWidth, h = el.clientHeight, ratio = Math.min(3, window.devicePixelRatio || 1);
+    const width = Math.round(w*ratio), height = Math.round(h*ratio);
+    if (el.width !== width || el.height !== height) {el.width = width; el.height = height;}
+    const g = el.getContext('2d');
+    g.setTransform(ratio,0,0,ratio,0,0);
+    g.clearRect(0,0,w,h);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    return {g,w,h};
+  }
+
+  function line(g, a, b, x, y, colour, stroke = 1) {
+    g.beginPath();
+    g.moveTo(a,b);
+    g.lineTo(x,y);
+    g.strokeStyle = colour;
+    g.lineWidth = stroke;
+    g.stroke();
+  }
+
+  function point(g, x, y, r) {
+    g.beginPath();
+    g.arc(x,y,r,0,2*Math.PI);
+    g.fillStyle = gold;
+    g.fill();
+    g.lineWidth = 1.8;
+    g.strokeStyle = ink;
+    g.stroke();
+  }
+
+  function shape(view) {
+    const {g,w,h} = plot(ui.pShape), y = h/2;
+    const p = view.points, n = p.length, inset = Math.min(w*0.055,38);
+    const beyond = w - inset, span = beyond - inset;
+    const along = view.kind === 'bore' && view.profile?.length === n && view.mm > 0
+      ? i => view.profile[i][0]/view.mm : i => i/Math.max(1,n-1);
+    const x = i => inset + span*along(i);
+    line(g,inset,y,beyond,y,green,1.1);
+    const scale = y*0.86/Math.max(1,Math.abs(Math.min(...p)),Math.max(...p));
+    if (n === 1) {
+      const value = y-p[0]*scale;
+      line(g,w/2,y,w/2,value,purple,6);
+      point(g,w/2,value,7);
+      return;
+    }
+    const curve = new Path2D();
+    let largest = 0;
+    for (let i = 0; i < n; i++) {
+      if (Math.abs(p[i]) > Math.abs(p[largest])) largest = i;
+      curve.lineTo(x(i),y-p[i]*scale);
+    }
+    g.lineWidth = 3.3;
+    g.strokeStyle = purple;
+    g.stroke(curve);
+    curve.lineTo(beyond,y);
+    curve.lineTo(inset,y);
+    curve.closePath();
+    g.fillStyle = '#58326f24';
+    g.fill(curve);
+    if (view.kind === 'wire') {
+      for (const at of [inset,beyond]) line(g,at,y-11,at,y+11,ink,3.5);
+    }
+    point(g,x(largest),y-p[largest]*scale,5);
+  }
+
+  function pressure(take, frame) {
+    const {g,w,h} = plot(ui.pWave), y = h/2;
+    line(g,0,y,w,y,'#bcb5bf');
+    const channel = take.channels?.[0] || take.prefix;
+    if (!channel || frame >= channel.length) {
+      ui.pPeak.textContent = 'Rendering…';
+      ui.pFrom.textContent = ui.pTo.textContent = ui.pSpan.textContent = '';
+      return;
+    }
+    const {rate} = take.voice.c;
+    const span = Math.min(rate/10,Math.max(Math.round(rate*0.004),Math.round(rate*4/take.voice.f0)));
+    const centre = Math.max(span/2, Math.min(channel.length-1-span/2,frame));
+    const start = centre-span/2, n = Math.max(2,w);
+    const {mean,low,high,valid,peak} = take.api.trace(channel,centre,span,n);
+    const s = (y-6)/Math.max(take.peak,0.001);
+    const path = new Path2D();
+    for (let i=0; i<n; i++) {
+      if (!valid[i]) continue;
+      path.lineTo(i,y-mean[i]*s);
+      if ((high[i]-low[i])*s > 0.7) {
+        path.moveTo(i,y-low[i]*s);
+        path.lineTo(i,y-high[i]*s);
+        path.moveTo(i,y-mean[i]*s);
+      }
+    }
+    g.strokeStyle = purple;
+    g.lineWidth = 1.75;
+    g.stroke(path);
+    const cursor = (frame-start)/span*(w-1);
+    line(g,cursor,0,cursor,h,ink);
+    point(g,cursor,y-channel[frame]*s,4);
+    ui.pSpan.textContent = 'Left · '+short(span*1000/rate)+' ms';
+    ui.pPeak.textContent = peak ? (20*Math.log10(peak)).toFixed(1)+' dBFS peak' : 'Silence';
+    ui.pFrom.textContent = (start*1000/rate).toFixed(1)+' ms';
+    ui.pTo.textContent = ((start+span)*1000/rate).toFixed(1)+' ms';
+  }
+
+  function levels(take, field) {
+    const {g,w,h} = plot(ui.pBands);
+    const waves = take.voice.waves;
+    const lo = Math.min(20,...waves.map(m => m.hz)), hi = Math.max(20000,...waves.map(m => m.hz));
+    const x = hz => 3+(w-6)*Math.log(hz/lo)/Math.log(hi/lo);
+    let strong = -1, loudest = 0;
+    for (const hz of [100,1000,10000]) line(g,x(hz),0,x(hz),h,'#d7cfd9');
+    const width = Math.min(6,Math.max(1.75,w/Math.max(60,waves.length)));
+    for (let i=0; i<waves.length; i++) {
+      const level = Math.abs(field.levels[i]);
+      if (level > loudest) {loudest = level; strong = i;}
+      const size = (h-8)*Math.max(0,Math.min(1,1+20*Math.log10(level/take.top)/76));
+      if (size) line(g,x(waves[i].hz),h,x(waves[i].hz),h-size,green,width);
+    }
+    ui.pStrongest.textContent = strong >= 0 ? short(waves[strong].hz)+' Hz peak' : 'No partials';
+    ui.pLow.textContent = short(lo)+' Hz';
+    ui.pHigh.textContent = short(hi/1000)+' kHz';
+    ui.pWaves.textContent = waves.length+' partials';
+  }
+
+  function draw(take, frame, index) {
+    const field = take.observe(frame/take.voice.c.rate);
+    const span = field.span[index] || field.span[0];
+    shape(span);
+    pressure(take, frame);
+    levels(take, field);
+    ui.pMoment.value = (frame*1000/take.voice.c.rate).toFixed(3)+' ms';
+    ui.pFrame.setAttribute('aria-valuetext',ui.pMoment.value);
+    ui.pQuantity.textContent = 'Relative '+span.quantity;
+    ui.pComponent.textContent = (span.modes === 1 ? '1 mode' : span.modes+' modes')+' · '+short(span.hz)+' Hz';
+    ui.pLength.textContent = span.mm ? short(span.mm)+' mm'
+      : span.kind === 'voltage' ? 'One electrical period' : 'Single cavity';
+  }
+
+  function connections() {
+    if (ui.physical.hidden || !ui.pNodes.firstElementChild) return;
+    const [canvas,before,selected,after] = ui.pNodes.children;
+    const {g,w,h} = plot(canvas);
+    if (!w || !h) return;
+    const box = canvas.getBoundingClientRect();
+    const vertical = getComputedStyle(ui.pNodes).gridTemplateColumns.split(' ').length === 1;
+    const anchor = (el, end) => {
+      const rect = el.getBoundingClientRect(), t = end ? 1 : 0;
+      return [rect.left-box.left+rect.width*(vertical ? 0.5 : t),
+        rect.top-box.top+rect.height*(vertical ? t : 0.5)];
+    };
+    g.strokeStyle = g.fillStyle = ink;
+    g.lineWidth = 1.75;
+    function arrow(x,y,dx,dy) {
+      const u = x-8*dx, v = y-8*dy;
+      g.beginPath(); g.moveTo(x,y);
+      g.lineTo(u-4*dy,v+4*dx);
+      g.lineTo(u+4*dy,v-4*dx);
+      g.fill();
+    }
+    function link(inlet, outlet) {
+      const [a,b] = anchor(inlet,true), [x,y] = anchor(outlet,false);
+      const m = (a+x)/2, n = (b+y)/2;
+      g.beginPath(); g.moveTo(a,b);
+      if (vertical) g.bezierCurveTo(a,n,x,n,x,y);
+      else g.bezierCurveTo(m,b,m,y,x,y);
+      g.stroke();
+      if (vertical) arrow(x,y,0,1);
+      else arrow(x,y,1,0);
+    }
+    function group(block, input) {
+      const centre = selected.firstElementChild;
+      if (!vertical || block.children.length <= 2) {
+        for (const child of block.children) input ? link(child,centre) : link(centre,child);
+        return;
+      }
+      // A shared trunk in each outer margin keeps the inner rows unobstructed.
+      const [x,y] = anchor(centre,!input);
+      const bounds = block.getBoundingClientRect();
+      const branch = (y+(input ? bounds.bottom : bounds.top)-box.top)/2;
+      g.beginPath();
+      g.moveTo(x,y); g.lineTo(x,branch);
+      const heads = [];
+      for (const child of block.children) {
+        const r = child.getBoundingClientRect();
+        const left = r.left-bounds.left < bounds.width/4;
+        const edge = (left ? r.left : r.right)-box.left;
+        const line = edge+(left ? -13 : 13);
+        const mid = (r.top+r.bottom)/2-box.top;
+        g.moveTo(x,branch); g.lineTo(line,branch); g.lineTo(line,mid); g.lineTo(edge,mid);
+        if (!input) heads.push([edge,mid,left ? 1 : -1,0]);
+      }
+      g.stroke();
+      if (input) arrow(x,y,0,1);
+      else for (const head of heads) arrow(...head);
+    }
+    group(before,true);
+    group(after,false);
+  }
+  return {draw, connections};
+})();

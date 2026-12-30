@@ -55,6 +55,8 @@ microphone, cookies or third-party requests.
 
 | Action | What travels with the download |
 | --- | --- |
+| Inspect a position | A physical instrument program, mapped to actual graph nodes. Open its geometry in Yantra4D or play the same position in Nuit One. |
+| Save a physical study | The original graph, compiled program, settings and partials, or a stereo 24-bit WAV at 48, 96 or 192 kHz. |
 | Save graph | The reusable node definition, layer edits, MIT notice and any source provenance. Tuning and fret choices stay external. |
 | Save response | One simulated result at the chosen inputs and its preview settings. Recorded studies include attribution. Independent probes stay out of instrument banks. |
 | Save graph WAV | An independent 24-bit render at 44.1 kHz with settings, graph identity and calibration credits. |
@@ -89,6 +91,10 @@ name with the physical quantity a person can change.
 
 ## Evidence on Hand
 
+- The [physical models](https://vibes-lab.madfam.io/?source=physical)
+  add 62 instrument designs and 3,575 positions to the original 1,159
+  studies. Each graph performs independently. Geometry, source and
+  calibration are separate kinds of evidence. The models are unmeasured.
 - The [expanded collection](https://github.com/madfam-org/sound-hyperobjects/tree/15957ea47402ed96f815e6eb84549ed273a3b9de)
   contains 1,159 graphs. There are 32 hand-authored studies, 500 derived
   from VSCO 2 CE and 627 from Freesound via FSD50K. Each source recording

@@ -9,6 +9,9 @@ CC0 excerpt and source mix are optional comparisons. Each original has its own
 creator and licence. Inspect stored layer values before listening, then
 inspect the changing spectrum after a preview.
 
+- [Physical instrument models](https://vibes-lab.madfam.io/?source=physical)
+- [Assembly identities, calibration and compiled programs](https://vibes-lab.madfam.io/api/v1/instruments)
+- [Example graph at string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guitar)
 - [Compact search index](https://vibes-lab.madfam.io/api/v1/complexes?view=index)
 - [Full native graph catalogue, large download](https://vibes-lab.madfam.io/api/v1/complexes)
 - [Graph accuracy at the reference drive](https://vibes-lab.madfam.io/api/v1/fidelity?slug=fsd-bark-100032)

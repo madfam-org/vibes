@@ -12,11 +12,12 @@ COPY vendor/spec/LICENSE vendor/spec/LICENSE
 COPY vendor/twins/ vendor/twins/
 COPY projects/LICENSE projects/NOTICE.md projects/
 COPY projects/docs/licences/ projects/docs/licences/
+COPY projects/docs/instruments/ projects/docs/instruments/
 COPY web/ web/
 COPY notices/ notices/
 COPY docs/fidelity.csv docs/
 COPY check_fidelity.py ./
-COPY LICENSE NOTICE server.py library.py offline.py stage.py excerpts.py excerpts.sha256 ./
+COPY LICENSE NOTICE server.py library.py instruments.py offline.py stage.py excerpts.py excerpts.sha256 ./
 
 FROM runtime AS prepare
 COPY projects/ projects/

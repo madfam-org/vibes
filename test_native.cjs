@@ -54,18 +54,26 @@ test('inspect the actual control fields, times and sparse event indices without 
   assert.equal(readLayer(mono,'texture').at(2)[0].coherence,null);
 });
 
-test('all authored programs agree with the shared reader, including pluck nodes', () => {
+test('all 32 compact studies agree with the shared reader, including pluck nodes', () => {
   const result = spawnSync(process.env.PYTHON || 'python3', ['-c', [
     'from pathlib import Path',
     'import json',
     'from hyperobjects_sound import read_complex, response',
+    'physical = set()',
     'for file in Path("projects").glob("*/project.json"):',
     '    if file.parent.name.startswith(("fsd-", "vsco-")): continue',
+    // The instrument worker has a separate reader. A perform output is not an envelope.
+    '    g = json.loads(file.with_name("sound.graph.json").read_bytes())',
+    '    output = next(n for n in g["nodes"] if n["id"] == g["outputs"]["voice"])',
+    '    if output["type"] == "perform":',
+    '        physical.add(file.parent.name)',
+    '        continue',
     '    row = read_complex(file)',
     '    hz = row["graph"]["meta"].get("study", {}).get("hz", 220)',
     '    string = row["excitation"]["role"] == "string"',
     '    for length in ([650,224] if string else [None]):',
-    '        print(json.dumps([row["slug"], response(row,hz,length)]))'
+    '        print(json.dumps([row["slug"], response(row,hz,length)]))',
+    'assert len(physical) == 62, len(physical)'
   ].join('\n')], {cwd:__dirname});
   assert.equal(result.status,0,result.stderr.toString());
   const samples = result.stdout.toString().trim().split('\n').map(JSON.parse);

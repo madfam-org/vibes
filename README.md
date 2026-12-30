@@ -22,10 +22,20 @@ or download the source with its MIT notice.
 
 **Preview** plays one graph on request. Browsing loads a compact index.
 For a fitted study the browser fetches the selected graph and synthesizes
-it locally. It requests neither a recording nor a microphone. Each guitar
-preview in the list uses 220 Hz and 650 mm. Open a pluck to use the twin
+it locally. It requests neither a recording nor a microphone. The two pluck studies
+in the list use 220 Hz and 650 mm. Open a pluck to use the twin
 when available. The independent probes start at their own reference
 frequencies. The tine starts at 220 Hz.
+
+### Follow a playing position through its graph
+
+Choose [Physical models](https://vibes-lab.madfam.io/?source=physical) or
+open [string 4 at fret 2](https://vibes-lab.madfam.io/?port=62#classical-guitar).
+Change the drive in hertz or adjust the effort. Play the model, freeze its
+motion and step through the rendered pressure waveform with the time slider.
+Follow the graph edges from a vibrating element to its actuator and assembly.
+See [physical instruments](docs/instruments.md) for download formats,
+calibration limits and the same-position links to Yantra4D and Nuit One.
 
 ### Hear the graph and compare it with the original
 
@@ -177,6 +187,10 @@ as `ho-sound`.
 
 | Path | Response |
 | --- | --- |
+| `/api/v1/instruments` | Physical models, positions, default index, calibration, public pins and program identifiers |
+| `/api/v1/instruments?slug=classical-guitar` | Complete program, including every playing position and vibrating element |
+| `/api/v1/instruments?slug=classical-guitar&view=graph` | Published MIT graph, byte for byte, with its notice |
+| `/api/v1/instruments?slug=classical-guitar&view=nodes` | Typed wiring and mapping from the compiler's element order to original node IDs |
 | `/api/v1/complexes` | Full streamed catalogue with graphs and positions. Prefer the index for browsing. |
 | `/api/v1/complexes?view=index` | Compact search index and mode weights without full graphs |
 | `/api/v1/complexes?slug=fsd-bark-100032` | One complete graph, upstream rights and analysis settings |
@@ -206,7 +220,7 @@ export PYTHONPATH=vendor/spec/src
 .venv/bin/python stage.py
 .venv/bin/python -m unittest -q
 .venv/bin/python -m graph_census.cli projects --list --gate projects/graph-waiting.json
-PYTHON=.venv/bin/python node --test test_preview.cjs test_spectral.cjs test_native.cjs
+PYTHON=.venv/bin/python node --test test_preview.cjs test_spectral.cjs test_native.cjs test_physical.cjs
 ```
 
 To [compare both renderers](docs/listening.md#compare-the-renderers-without-recordings)
