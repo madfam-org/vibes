@@ -107,6 +107,14 @@ class ProgramsTest(unittest.TestCase):
                 lib.add(read_complex(GUITAR / "project.json"), stream,
                         graph_digest=hashlib.sha256(graph).hexdigest(), graph_bytes=graph)
             lib.save(directory, os.environ["VIBES_REVISION"])
+            with self.assertRaisesRegex(ValueError, "prepared for this release"):
+                Library.open(directory, "d"*40)
+            manifest = directory / "instruments.json"
+            saved = manifest.read_bytes()
+            manifest.write_text(json.dumps({**json.loads(saved), "build": "d"*40}))
+            with self.assertRaisesRegex(ValueError, "Instrument index mismatch"):
+                Library.open(directory, os.environ["VIBES_REVISION"])
+            manifest.write_bytes(saved)
             prepared = server.create_app(directory / "absent", prepared=directory)
             for query in ("", "slug=classical-guitar", "slug=classical-guitar&view=nodes"):
                 self.assertEqual(call(prepared, query=query), call(self.app, query=query))

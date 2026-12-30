@@ -75,7 +75,6 @@ class Library:
         self = cls()
         self.index, self.spans, self.size = info["index"], info["spans"], info["size"]
         self.origins = info["origins"]
-        self.programs = Programs.open(directory, revision, self.index, self.origins)
         self.file = directory / "complexes.rows"
         if (not self.index or info["revision"] != revision or self.file.is_symlink()
                 or self.file.stat().st_size != self.size or len(self.index) != len(self.spans)
@@ -92,6 +91,9 @@ class Library:
             offset = start+length+1
         if offset != self.size+1:
             raise ValueError("Incomplete graph index.")
+        # Check the enclosing catalogue first. Only its validated index can
+        # define the instrument set expected for this release.
+        self.programs = Programs.open(directory, revision, self.index, self.origins)
         return self
 
     def __getitem__(self, slug):
