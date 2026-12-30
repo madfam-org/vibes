@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@code@@'; worker-src blob:; style-src 'sha256-@@sheet@@'; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibes · Offline vibration lab</title>
+<style>@@styles@@</style>
+</head>
+<body>
+  <header><div class="wrap">
+    @@logo@@
+    <strong>Offline lab</strong>
+  </div></header>
+  <main class="wrap">
+    <div class="headline">
+      <h1 tabindex="-1" id="title">Vibration lab</h1>
+      <p id="tagline"></p>
+    </div>
+    <p id="status" role="status">Opening the model…</p>
+    <p id="audioError" role="status" hidden></p>
+    <div class="back">
+      <a id="pOnline" href="https://vibes-lab.madfam.io/">Open in Vibes Lab</a>
+      <a id="sourceLink" href="https://github.com/madfam-org/sound-hyperobjects">Study notes</a>
+    </div>
+    <label id="recover" hidden>Physical model<select id="fallback"></select></label>
+    @@study@@
+    <details id="notices">
+      <summary>About this file and licences</summary>
+      <p>The models, graphs, player and fonts are in this file. Links to the live lab, design, sources and Nuit One need a connection. All dimensions describe unmeasured designs. The lab uses no recordings.</p>
+      <pre>@@licences@@</pre>
+    </details>
+    <noscript>Open this file in a browser with JavaScript enabled.</noscript>
+  </main>
+  <footer class="wrap">
+    <a href="https://github.com/madfam-org/vibes">Source code</a>
+    <a href="https://github.com/madfam-org/sound-hyperobjects">Sound commons</a>
+  </footer>
+  <script type="application/json" id="point">{}</script>
+  <script type="application/json" id="catalogue">@@catalogue@@</script>
+  @@packs@@
+  <script>@@script@@</script>
+</body></html>

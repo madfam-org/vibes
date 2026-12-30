@@ -34,6 +34,11 @@ open [string 4 at fret 2](https://vibes-lab.madfam.io/?port=62#classical-guitar)
 Change the drive in hertz or adjust the effort. Play the model, freeze its
 motion and step through the rendered pressure waveform with the time slider.
 Follow the graph edges from a vibrating element to its actuator and assembly.
+Under **Save this study**, choose **Save offline lab**. Reopen the downloaded
+HTML in a browser to continue at the same position, drive, node and frame.
+[Save all 62 models offline](https://vibes-lab.madfam.io/api/v1/instruments?view=collection)
+in one 42.3 MB file, or [choose a subset](docs/instruments.md#take-a-collection-offline)
+from a local checkout.
 See [physical instruments](docs/instruments.md) for download formats,
 calibration limits and the same-position links to Yantra4D and Nuit One.
 
@@ -188,9 +193,11 @@ as `ho-sound`.
 | Path | Response |
 | --- | --- |
 | `/api/v1/instruments` | Physical models, positions, default index, calibration, public pins and program identifiers |
+| `/api/v1/instruments?view=collection` | All 62 physical models in a single offline HTML file. HEAD reports the count and size without reading graph data. |
 | `/api/v1/instruments?slug=classical-guitar` | Complete program, including every playing position and vibrating element |
 | `/api/v1/instruments?slug=classical-guitar&view=graph` | Published MIT graph, byte for byte, with its notice |
 | `/api/v1/instruments?slug=classical-guitar&view=nodes` | Typed wiring and mapping from the compiler's element order to original node IDs |
+| `/api/v1/instruments?slug=classical-guitar&view=player` | [Offline guitar lab](https://vibes-lab.madfam.io/api/v1/instruments?slug=classical-guitar&view=player) with all 120 playing positions, source graph and solver |
 | `/api/v1/complexes` | Full streamed catalogue with graphs and positions. Prefer the index for browsing. |
 | `/api/v1/complexes?view=index` | Compact search index and mode weights without full graphs |
 | `/api/v1/complexes?slug=fsd-bark-100032` | One complete graph, upstream rights and analysis settings |

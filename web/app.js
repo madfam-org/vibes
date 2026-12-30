@@ -1,6 +1,4 @@
 // Draw and inspect the keystone's actual nodes. All modal weights come from the same-origin service.
-const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]));
-const short = value => Number(value.toFixed(3)).toLocaleString('en-US', {maximumFractionDigits: 3});
 const pitch = note => ui.reference.valueAsNumber * 2 ** ((note - 69) / 12);
 const isTwin = () => ui.input.value === 'twin';
 const hasGuitar = () => catalog.geometry?.slug === 'fretted-neck-assembly'
@@ -18,18 +16,37 @@ async function get(url, signal) {
   return result;
 }
 
-function status(text = '') {
-  ui.status.textContent = text;
-  ui.status.hidden = !text;
-}
-
-function download(name, value) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(value instanceof Blob ? value : new Blob([JSON.stringify(value, null, 2)], {type:'application/json'}));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-}
+const instrumentUrl = (slug,view) => '/api/v1/instruments?slug='+encodeURIComponent(slug)
+  +(view ? '&view='+view : '');
+const Physical = createPhysicalLab({
+  index:() => get('/api/v1/instruments'),
+  async runtime() {
+    const [voice,motion] = await Promise.all([
+      import('/instruments/player/perform.mjs'),import('/instruments/player/motion.mjs')
+    ]);
+    return {...voice,...motion};
+  },
+  worker:() => new Worker('/physical-worker.mjs',{type:'module'}),
+  async program(row,signal) {
+    const response = await fetch(instrumentUrl(row.slug),{signal,redirect:'error'});
+    if (!response.ok) throw Error('Unable to open the instrument program.');
+    return response.arrayBuffer();
+  },
+  nodes:(slug,signal) => get(instrumentUrl(slug,'nodes'),signal),
+  files:row => ({program:instrumentUrl(row.slug),graph:instrumentUrl(row.slug,'graph')}),
+  async player(row,point,signal) {
+    const res = await fetch(instrumentUrl(row.slug,'player'),{signal,redirect:'error'});
+    if (!res.ok) throw Error('The offline lab could not be loaded. Save the graph and try again.');
+    const page = await res.text();
+    const slot = 'id="point">{}</script>';
+    if (!page.includes(slot) || res.headers.get('X-Vibes-Program') !== row.sha256) {
+      throw Error('This release has changed. Reload the lab before saving.');
+    }
+    // Keep the current controls local. The script hash covers code only.
+    const data = JSON.stringify(point).replaceAll('<','\\u003c');
+    return new Blob([page.replace(slot,() => 'id="point">'+data+'</script>')],{type:'text/html'});
+  }
+});
 
 function positions() {
   return catalog.targets.filter(p => p.target.playable === ui.string.value);

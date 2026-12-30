@@ -1,9 +1,9 @@
 """Check the release inputs inside the same filesystem the WSGI app serves."""
 
 import argparse
-from contextlib import nullcontext
 import os
 import shutil
+from contextlib import nullcontext
 from pathlib import Path
 
 from hyperobjects_schemas.generator_output import canonical_json
@@ -14,6 +14,7 @@ from excerpts import Excerpts, digest
 from instruments import PLAYER, physical
 from library import Library
 from offline import template as offline_player
+from portable import template as physical_player
 
 ROOT = Path(__file__).resolve().parent
 COMMONS = ROOT / "projects"
@@ -61,6 +62,7 @@ def check(prepare_release: Path | None = None):
             raise ValueError(f"missing release file {path.name}")
     notice = (COMMONS / "LICENSE").read_text().strip()
     offline_player()
+    physical_player()
     library = Library()
     scores = read_results(REPORT) if prepare_release is not None else {}
     count = 0

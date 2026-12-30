@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Graph synthesis is the default. Only explicit comparisons request a recording.
-let context, active, worker, descriptor, quietUntil = 0;
+let worker, descriptor;
 const recorded = row => catalog.excerpts && ['fsd','vsco'].includes(originOf(row));
 const fitted = row => row.graph.nodes?.some(n => n.type === 'resynthesize');
 function layerScale(key) {
@@ -150,26 +150,6 @@ async function saveSound(button) {
   }
 }
 
-function stopPreview() {
-  if (active) {
-    const {button, original, abort, node, gain} = active;
-    active = null;
-    abort.abort();
-    if (node) {
-      node.onended = null;
-      const now = context.currentTime;
-      quietUntil = now + 0.005;
-      gain.gain.setValueAtTime(1, now);
-      gain.gain.linearRampToValueAtTime(0, quietUntil);
-      node.stop(quietUntil);
-    }
-    if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed','false');
-    button.removeAttribute('aria-busy');
-    button.textContent = original;
-  }
-  ui.audioError.hidden = true;
-}
-
 function renderAudio(job, signal) {
   return new Promise((resolve, reject) => {
     worker ??= new Worker('/listen-worker.js');
@@ -194,26 +174,15 @@ function renderAudio(job, signal) {
   });
 }
 
-async function preview(button, row, resolved, kind = 'graph') {
-  const current = active?.button === button;
-  stopPreview();
-  if (current) return;
-  const study = studyOf(row);
-  const session = {button, original:button.textContent, abort:new AbortController()};
-  const signal = session.abort.signal;
-  active = session;
-  button.textContent = 'Stop';
-  button.setAttribute('aria-pressed','true');
-  button.setAttribute('aria-busy','true');
-  try {
-    context ??= new AudioContext();
+function preview(button, row, resolved, kind = 'graph') {
+  return playPreview(button, async (signal,sampleRate) => {
+    const study = studyOf(row);
     const compare = kind === 'assisted' || kind === 'original';
-    const resume = context.resume();
     const loading = row.graph.nodes || isPhysical(row) || originOf(row) === 'original'
       ? row : get('/api/v1/complexes?slug='+encodeURIComponent(row.slug), signal);
-    const [studyRow] = await Promise.all([loading, resume]);
+    const studyRow = await loading;
     if (signal.aborted) return;
-    const rate = isPhysical(row) ? Physical.rate : context.sampleRate;
+    const rate = isPhysical(row) ? Physical.rate : sampleRate;
     let channels, label;
     if (isPhysical(row)) {
       ({channels} = await Physical.previewSound(row,signal));
@@ -253,34 +222,8 @@ async function preview(button, row, resolved, kind = 'graph') {
       ({channels} = await renderAudio({response, study, rate, articulated:!row.graph.meta?.provenance}, signal));
       label = kind === 'modal' ? 'Modal probe' : 'Authored graph';
     }
-
-    if (signal.aborted) return;
-    const buffer = context.createBuffer(channels.length, channels[0].length, rate);
-    channels.forEach((samples, i) => buffer.copyToChannel(samples, i));
-    const node = context.createBufferSource(), gain = context.createGain();
-    node.buffer = buffer;
-    node.connect(gain).connect(context.destination);
-    node.onended = () => {
-      if (active === session) {
-        session.node = null;
-        stopPreview();
-      }
-    };
-    button.removeAttribute('aria-busy');
-    const start = Math.max(quietUntil,context.currentTime);
-    node.start(start);
-    if (button === ui.pPlay) Physical.playing(context,start,signal);
-    session.node = node;
-    session.gain = gain;
-    if (ui.audition.contains(button)) {
-      inspectPreview(channels, rate, label);
-    }
-  } catch (error) {
-    if (signal.aborted) return;
-    stopPreview();
-    ui.audioError.textContent = error.message || 'Audio unavailable. Check browser playback settings.';
-    ui.audioError.hidden = false;
-  }
+    return {channels,rate,label};
+  });
 }
 
 // Keep just the last inspected audition. Analysis starts only on expanding the

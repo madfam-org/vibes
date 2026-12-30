@@ -22,10 +22,12 @@ from hyperobjects_sound import bank_from_catalog, build_bank, iter_catalog, resp
 from hyperobjects_sound.graph import SOUND_PACK
 
 from check_fidelity import read_results
-from excerpts import Excerpts, PREFIX
+from excerpts import PREFIX, Excerpts
 from instruments import PLAYER, VIEWS, physical
 from library import FullCatalogue, Library
 from offline import template as offline_player
+from portable import Download
+from portable import player as physical_player
 
 WEB = Path(__file__).resolve().parent / "web"
 REPORT = WEB.parent / "docs/fidelity.csv"
@@ -34,6 +36,7 @@ STATIC = {
     "/favicon.svg": "image/svg+xml",
     "/robots.txt": "text/plain; charset=utf-8",
     "/llms.txt": "text/plain; charset=utf-8",
+    "/lab-core.js": "text/javascript; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
     "/physical.js": "text/javascript; charset=utf-8",
     "/physical-plots.js": "text/javascript; charset=utf-8",
@@ -225,7 +228,7 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         raw = environ.get("QUERY_STRING", "")
 
         def send(status, content, mime=JSON, extra=(), cache="no-store, no-transform"):
-            streaming = isinstance(content, FullCatalogue)
+            streaming = isinstance(content, (FullCatalogue, Download))
             body = content if streaming or isinstance(content, bytes) else canonical_json(content) + b"\n"
             start_response(f"{status} {HTTPStatus(status).phrase}", [
                 ("Content-Type", mime),
@@ -270,12 +273,27 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                 params = _query(raw, "slug", "view")
                 if not params:
                     return send(200, sources().programs.index())
+                if params == {"view": "collection"}:
+                    programs = sources().programs
+                    slugs = [row["slug"] for row in programs.index()["instruments"]]
+                    if not slugs:
+                        return send(404, {"error": "No physical instruments."})
+                    archive = Download(programs, slugs)
+                    return send(200, archive, "text/html; charset=utf-8", [
+                        ("Content-Disposition", 'attachment; filename="Vibes-Lab.html"'),
+                        ("X-Vibes-Models", str(len(slugs))), ("X-Vibes-Bytes", str(archive.size)),
+                    ])
                 slug, view = params.get("slug"), params.get("view", "program")
-                if not slug or view not in VIEWS:
-                    raise BadQuery("Supply a slug and an optional view of program, graph or nodes.")
+                if not slug or view not in (*VIEWS, "player"):
+                    raise BadQuery("Supply a slug and an optional view of program, graph, nodes or player.")
                 programs = sources().programs
                 if slug not in programs.rows:
                     return send(404, {"error": "Unknown physical instrument."})
+                if view == "player":
+                    return send(200, physical_player(programs, [slug]), "text/html; charset=utf-8", [
+                        ("Content-Disposition", f'attachment; filename="{slug}.offline.html"'),
+                        ("X-Vibes-Program", programs.rows[slug]["sha256"]),
+                    ])
                 compressed = _gzip(environ.get("HTTP_ACCEPT_ENCODING", ""))
                 headers = [("Vary", "Accept-Encoding")]
                 if compressed:

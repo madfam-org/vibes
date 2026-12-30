@@ -1,20 +1,23 @@
 """Verify the same-origin performance contract independently of optional media."""
 
+import base64
 import gzip
 import hashlib
 import json
 import os
+import re
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import read_complex
 from hyperobjects_sound.graph import compile_program
-from hyperobjects_schemas.generator_output import canonical_json
 
 import instruments
+import portable
 import server
 from library import Library
 
@@ -98,6 +101,84 @@ class ProgramsTest(unittest.TestCase):
         for query in ("slug=../foo", "slug=finger-pluck", "slug=unknown"):
             self.assertEqual(call(self.app, query=query)[0]["status"], 404)
 
+    def test_portable_download_retains_exact_views_and_no_external_assets(self):
+        query = "slug=classical-guitar&view=player"
+        head, page = call(self.app, query=query)
+        self.assertEqual(head["status"], 200)
+        self.assertEqual(head["Content-Disposition"], 'attachment; filename="classical-guitar.offline.html"')
+        self.assertEqual(head["Content-Type"], "text/html; charset=utf-8")
+        self.assertEqual(int(head["Content-Length"]), len(page))
+        self.assertEqual(call(self.app, query=query, method="HEAD"), (head, b""))
+        self.assertEqual(call(self.app, query=query, host="vibes.madfam.io")[0]["status"], 404)
+        self.assertEqual(call(self.app, query="view=player")[0]["status"], 400)
+        self.assertEqual(call(self.app, query=query+"&port=1")[0]["status"], 400)
+        self.assertEqual(call(self.app, query="slug=finger-pluck&view=player")[0]["status"], 404)
+        self.assertEqual(page, portable.build(["classical-guitar"]))
+        catalogue = json.loads(re.search(rb'id="catalogue">(.+?)</script>', page)[1])
+        row, = catalogue["instruments"]
+        self.assertEqual(row["sha256"], head["X-Vibes-Program"])
+        self.assertEqual(len(catalogue["checks"]), 3)
+        for view in instruments.VIEWS:
+            key = "classical-guitar."+view+".json.gz"
+            body = re.search(rb'id="'+re.escape(key.encode())+rb'">([A-Za-z0-9+/=]+)</script>', page)[1]
+            raw = base64.b64decode(body, validate=True)
+            self.assertEqual(instruments.digest(raw), catalogue["checks"][key])
+            self.assertEqual(gzip.decompress(raw), call(self.app, query="slug=classical-guitar&view="+view)[1])
+        for tag in (b"script", b"style"):
+            body = page.split(b"<"+tag+b">", 1)[1].split(b"</"+tag+b">", 1)[0]
+            self.assertIn(b"'sha256-"+base64.b64encode(hashlib.sha256(body).digest())+b"'", page)
+        self.assertIn(b"default-src 'none'", page)
+        self.assertIn(b'id="point">{}</script>', page)
+        self.assertNotRegex(page, rb"""(?:<script src=|<link |fetch\(|/excerpts/|unsafe-eval|unsafe-inline)""")
+        for notice in (b"GNU AFFERO GENERAL PUBLIC LICENSE", b"SIL OPEN FONT LICENSE",
+                       b"Permission is hereby granted", b"Figtree", b"Amarante"):
+            self.assertIn(notice, page)
+        self.assertEqual(page.count(b"url(data:font/woff2;base64,"), 4)
+
+    def test_collection_stream_can_be_sized_before_a_download(self):
+        query = "view=collection"
+        with patch.object(instruments.Programs, "read", side_effect=AssertionError("HEAD read a graph")):
+            headers, body = call(self.app, query=query, method="HEAD")
+        self.assertEqual(body, b"")
+        self.assertEqual(headers["X-Vibes-Models"], "1")
+        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="Vibes-Lab.html"')
+        actual, page = call(self.app, query=query)
+        self.assertEqual(actual, headers)
+        self.assertEqual(int(actual["Content-Length"]), len(page))
+        self.assertEqual(int(actual["X-Vibes-Bytes"]), len(page))
+        self.assertEqual(page, call(self.app, query="slug=classical-guitar&view=player")[1])
+        self.assertEqual(call(self.app, query=query+"&slug=bell")[0]["status"], 400)
+        self.assertEqual(call(self.app, query=query, host="vibes.madfam.io")[0]["status"], 404)
+
+    def test_portable_selection_and_data_boundary(self):
+        programs = instruments.Programs()
+        for slug in ("classical-guitar", "bell"):
+            root = ROOT / "projects" / slug
+            item = read_complex(root / "project.json")
+            programs.add(item, (root / "sound.graph.json").read_bytes())
+        for slugs in ([], ["bell", "bell"], ["../bell"], ["unknown"]):
+            with self.assertRaises(ValueError):
+                portable.player(programs, slugs)
+        label = "</script><script>alert(1)</script>@@packs@@"
+        programs.rows["bell"]["name"]["en"] = label
+        document = portable.Download(programs, ["bell", "classical-guitar"])
+        chunks = list(document)
+        self.assertGreater(len(chunks), 6)
+        self.assertTrue(all(isinstance(data, bytes) for data in chunks))
+        page = b"".join(chunks)
+        self.assertEqual(document.size, len(page))
+        self.assertEqual(page, portable.player(programs, ["bell", "classical-guitar"]))
+        self.assertNotIn(label.encode(), page)
+        index = json.loads(re.search(rb'id="catalogue">(.+?)</script>', page)[1])
+        self.assertEqual([r["slug"] for r in index["instruments"]], ["bell", "classical-guitar"])
+        self.assertEqual(index["instruments"][0]["name"]["en"], label)
+        self.assertEqual(len(index["checks"]), 6)
+        only = portable.player(programs, ["bell"])
+        self.assertNotIn(b'classical-guitar.program.json.gz', only)
+        programs.local["bell.nodes.json.gz"] = b"damaged"
+        with self.assertRaisesRegex(ValueError, "digest"):
+            portable.player(programs, ["bell"])
+
     def test_stage_does_not_require_original_graphs(self):
         with TemporaryDirectory() as td, patch.dict(os.environ, VIBES_REVISION="e"*40, VIBES_EXCERPTS=""):
             directory = Path(td)
@@ -116,10 +197,12 @@ class ProgramsTest(unittest.TestCase):
                 Library.open(directory, os.environ["VIBES_REVISION"])
             manifest.write_bytes(saved)
             prepared = server.create_app(directory / "absent", prepared=directory)
-            for query in ("", "slug=classical-guitar", "slug=classical-guitar&view=nodes"):
+            for query in ("", "view=collection", "slug=classical-guitar", "slug=classical-guitar&view=nodes",
+                          "slug=classical-guitar&view=player"):
                 self.assertEqual(call(prepared, query=query), call(self.app, query=query))
             (directory / "instruments/classical-guitar.program.json.gz").write_bytes(b"damaged")
             self.assertEqual(call(prepared, query="slug=classical-guitar")[0]["status"], 503)
+            self.assertEqual(call(prepared, query="slug=classical-guitar&view=player")[0]["status"], 503)
 
 
 if __name__ == "__main__":

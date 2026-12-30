@@ -3,6 +3,7 @@
 !library.py
 !instruments.py
 !offline.py
+!portable.py
 !capture.py
 !check_fidelity.py
 !docs/

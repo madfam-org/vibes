@@ -7,13 +7,6 @@ const studyOf = row => row.graph.meta?.study || {
   family:'instruments', hz:220, tags:row.excitation.role === 'string'
     ? ['guitar','string','pluck','fretboard'] : ['tine','metal','strike']
 };
-function element(type, className, text) {
-  const el = document.createElement(type);
-  el.className = className;
-  el.textContent = text;
-  return el;
-}
-
 function resultItem(row) {
   const study = studyOf(row);
   const li = element('li',study.family,'');
@@ -74,6 +67,29 @@ function more() {
   ui.more.textContent = 'Show '+Math.min(36, results.length-shown)+' more';
 }
 
+let collectionSize;
+async function offlineCollection() {
+  const count = Number(ui.pShow.lastChild.textContent);
+  const complete = () => count > 1 && ui.origin.value === 'physical' && results.length === count;
+  ui.pCollection.hidden = true;
+  if (!complete()) return;
+  try {
+    // Do not transfer even one graph to find the size of the download.
+    collectionSize ??= fetch(ui.pCollection.href,{method:'HEAD',redirect:'error'});
+    const reply = await collectionSize;
+    const bytes = Number(reply.headers.get('X-Vibes-Bytes'));
+    if (!reply.ok || Number(reply.headers.get('X-Vibes-Models')) !== count || !bytes) {
+      collectionSize = null;
+      return;
+    }
+    const size = Math.ceil(bytes/1e5)/10;
+    ui.pCollection.textContent = 'Save all '+count+' models offline · '+size+' MB';
+    ui.pCollection.hidden = !complete();
+  } catch {
+    collectionSize = null;
+  }
+}
+
 function showResults() {
   stopPreview();
   const params = new URLSearchParams();
@@ -111,6 +127,7 @@ function showResults() {
   ui.clear.hidden = !ui.search.value && family === 'all' && ui.origin.value === 'all';
   ui.empty.hidden = filtered.length !== 0;
   results = sort === 'browse' ? varied(filtered) : filtered;
+  offlineCollection();
   shown = 0;
   ui.results.replaceChildren();
   more();

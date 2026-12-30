@@ -17,7 +17,7 @@ COPY web/ web/
 COPY notices/ notices/
 COPY docs/fidelity.csv docs/
 COPY check_fidelity.py ./
-COPY LICENSE NOTICE server.py library.py instruments.py offline.py stage.py excerpts.py excerpts.sha256 ./
+COPY LICENSE NOTICE server.py library.py instruments.py offline.py portable.py stage.py excerpts.py excerpts.sha256 ./
 
 FROM runtime AS prepare
 COPY projects/ projects/

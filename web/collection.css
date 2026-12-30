@@ -19,7 +19,9 @@
 #families button[aria-pressed=true]{color:var(--purple);border-color:var(--purple)}
 #families button:hover,.study:hover{color:var(--forest);text-decoration:underline}
 .total,.back{display:flex;align-items:center;justify-content:space-between}
-.total{min-height:66px}
+.total{min-height:66px;flex-wrap:wrap;column-gap:22px}
+.total h2{margin-right:auto}
+#pCollection{display:flex;align-items:center;min-height:44px;color:var(--purple)}
 .back{min-height:56px;padding-block:6px;border-bottom:1px solid var(--ink)}
 #empty{margin-bottom:36px}
 #results{list-style:none;margin:0;padding:0 0 28px}
@@ -98,6 +100,7 @@
   #families{font-size:15px;gap:2px 12px}
   #families button{padding:0 0 3px;border-bottom-width:3px}
   .total{min-height:56px}
+  #pCollection{flex-basis:100%}
   .back{min-height:52px;font-size:15px}
 }
 @media(max-width:620px){
