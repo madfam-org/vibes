@@ -66,7 +66,7 @@ centre sample of the first window to reach 90% of that maximum. **Show
 cycles** keeps that instant. Change the time by one sample using the arrow
 keys on **Time**. No recording is required.
 
-The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/7da66de750e0444b64b50a3b1108647abb55ac7f/docs/instruments/bench/observations)
+The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench/observations)
 covers the oud, celesta, pan flute and reed organ. It uses separate, fixed
 conditions. It analyses the stereo mean or one channel after onset detection
 and looks for a peak over at most 1.4 seconds. The lab view follows your own
@@ -75,7 +75,7 @@ The pan flute and reed organ examples informed the choice of rise times.
 Level errors fell on those recordings while some spectral measures worsened.
 No new fitting or independent accuracy claim follows from this exercise.
 
-To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/7da66de750e0444b64b50a3b1108647abb55ac7f/docs/instruments/bench)
+To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench)
 using the exact zero-based port. Save takes locally, outside the checkout.
 Vibes requires no microphone for simulated playback.
 
@@ -86,14 +86,23 @@ A mesh is evidence of dimensions. It cannot establish how a particular
 built instrument sounds. Reference observations help estimate level and
 spectral response. No audio samples are embedded or fetched by this player.
 
-In the [independent comparison](https://github.com/madfam-org/sound-hyperobjects/tree/main/docs/instruments/evaluation),
-35 of the 50 selected designs have matching held-out examples. Another
-eight companion designs have comparisons. Across 478 pairs for the top
-50, median spectral error changes from 13.45 to 9.64 dB and median
-level-envelope error from 8.15 to 4.64 dB. The median spectral error
-increases for xylophone and marimba. Reference coverage and playing range
+In the [reserved-set replay](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/evaluation),
+35 of the 50 selected designs and eight companions have matching
+examples. Across 478 pairs for the top 50, median spectral error
+changes from 13.45 to 9.60 dB and median level error from 8.15 to
+4.64 dB with calibration. The xylophone still has higher median
+spectral error with calibration. Reference coverage and playing range
 vary. Some references describe related instruments or components.
-A model without independent observations has no score. All the designs
+
+The xylophone, marimba, vibraphone and glockenspiel reuse 24 cases
+that helped identify an issue in the mallet decay. Vibes marks these
+as rechecks. In a separate [development study](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench/mallets),
+the team removed every strike of a pitch before fitting the remaining
+pitches. The resulting player lowered band error on 97 of 109 matched
+strikes. This study helped choose the correction. It cannot establish
+how the change carries over to new recordings.
+
+A model without a matched comparison has no score. All the designs
 remain unmeasured against their own physical specimens.
 
 ## Reuse a study
@@ -158,6 +167,11 @@ and the model directory. For each row `source` identifies the original
 graph, `sha256` identifies the compiled program and `assembly` names the
 public solid commons commit. `start` is the zero-based preview position.
 `observations` counts calibration inputs, separate from `validation.pairs`.
+Where `validation.replay` is true, the first results informed further
+work on the player. The optional `development` summary counts different
+recordings, with one pitch omitted at a time. `comparison` covers the
+separate exploratory sources. The build checks all nine browser modules
+against each report’s player hashes before publishing its scores.
 
 Add `?slug=classical-guitar` for the program, `&view=graph` for the
 original graph, `&view=nodes` for its topology or `&view=player` for the

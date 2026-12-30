@@ -77,6 +77,42 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual(reports["pan-flute"]["alternate"]["rise_ms"], 400)
         self.assertEqual(reports["reed-organ"]["alternate"]["rise_ms"], 1400)
 
+    def test_bar_replay_and_pitch_omissions_have_separate_denominators(self):
+        summary, models = instruments.pitch_omissions()
+        self.assertEqual(set(models), instruments.BAR_REPLAYS)
+        self.assertEqual((summary["all"]["matched"], summary["all"]["bands_db"]["improved"]), (109, 97))
+        for slug in sorted(models):
+            path = ROOT / "projects" / slug
+            study = read_complex(path / "project.json")
+            graph = (path / "sound.graph.json").read_bytes()
+            program = compile_program(study["graph"])
+            raw = canonical_json(program) + b"\n"
+            row = instruments.descriptor(study, program, raw, graph)
+            self.assertTrue(row["validation"]["replay"])
+            self.assertEqual(row["development"], summary[slug])
+            self.assertNotIn("comparison", row)
+            self.assertNotIn("development", instruments.descriptor(study, program, raw, graph + b"\n"))
+            self.assertNotIn("development", instruments.descriptor(study, program, raw + b"\n", graph))
+            if slug == "xylophone":
+                self.assertEqual(row["validation"]["pairs"], 6)
+                self.assertEqual(row["development"]["matched"], 29)
+                self.assertEqual(row["validation"]["bands_db"]["fit"], 9.3362)
+                self.assertEqual(row["validation"]["pitch_cents"], 0.0146)
+
+    def test_changed_audio_module_invalidates_all_three_reports(self):
+        reports = (instruments.evaluations, instruments.comparisons, instruments.pitch_omissions)
+        try:
+            with TemporaryDirectory() as tmp:
+                noise = Path(tmp) / "noise.mjs"
+                noise.write_text("// different player")
+                with patch.dict(instruments.PLAYER, {"/instruments/player/noise.mjs": noise}):
+                    for read in reports:
+                        read.cache_clear()
+                        self.assertEqual(read(), ({}, {}))
+        finally:
+            for read in reports:
+                read.cache_clear()
+
     def test_inputs_and_program_identity(self):
         headers, payload = call(self.app)
         self.assertEqual(headers["status"], 200)

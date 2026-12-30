@@ -81,7 +81,7 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
 #pScores td{font-variant-numeric:tabular-nums}
 #pEvidence{margin-top:0;border-top:0}
 #pEvidence summary{padding-block:17px}
-#pEvidence p{margin:4px 0 11px}
+#pEvidence p{max-width:72ch;margin:4px 0 11px}
 @media(max-width:960px){
   #physical{display:block}
   #physical aside{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(128px,22%)}
