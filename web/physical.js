@@ -2,6 +2,7 @@
 // The lab studies one driven response. Live musical timing belongs to Nuit One.
 function createPhysicalLab(source) {
   const hzRate = 48000, seconds = 3;
+  const airActions = new Set(['jet','lip','flue','single-reed','double-reed','breath','bellows']);
   let manifest, player, session, take, timer, frameRequest;
   const stopError = () => new DOMException('Cancelled', 'AbortError');
   function config() {
@@ -169,7 +170,7 @@ function createPhysicalLab(source) {
     const {row,port,index} = session;
     return {slug:row.slug, licence:'MIT', status:'simulated', graph_sha256:row.source,
       program_sha256:row.sha256, assembly:row.assembly, port, settings,
-      drive_hz:take.voice.f0, compiler:index.compiler, revision:index.revision,
+      drive_hz:take.voice.f0, compiler:index.compiler, revision:index.revision, player_revision:index.player_revision,
       source:ui.pCredits.href};
   }
 
@@ -188,10 +189,12 @@ function createPhysicalLab(source) {
     const {row,port,cents} = session;
     const point = {port,cents,node:ui.pNode.value,element:take.voice.ids[ui.pElement.selectedIndex],
       frame:ui.pFrame.valueAsNumber,effort:ui.pForce.valueAsNumber,
-      calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value)};
+      calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value),
+      ...(take.settings.airRiseMs ? {airRiseMs:take.settings.airRiseMs} : {}),
+      ...(take.showEnvelope ? {envelope:true} : {})};
     ui.pOffline.textContent = 'Cancel download';
     try {
-      const file = await source.player(row,point,job.signal);
+      const file = await source.player(row,point,job.signal,session.index.player_revision);
       if (!job.signal.aborted) download(row.slug+'.offline.html',file);
     } catch (error) {
       if (!job.signal.aborted) report(error);
@@ -234,16 +237,26 @@ function createPhysicalLab(source) {
     }
   }
 
+  function signalView() {
+    const wide = take.showEnvelope;
+    ui.pSignal.textContent = wide ? 'Level envelope' : 'Pressure wave';
+    ui.pWave.setAttribute('aria-label',wide ? 'Left channel RMS over the complete gesture' : 'Left channel pressure over time');
+    ui.pEnvelope.textContent = wide ? 'Show cycles' : 'Show envelope';
+    ui.pMark.hidden = true;
+    ui.pExplanation.textContent = wide
+      ? 'The envelope shows the level of the left channel in 5 ms steps. Jump to the first step at 90% of its peak, then switch to cycles at that instant.'
+      : 'The gold point marks the largest relative excursion along the element. The pressure trace shows the rendered left channel. Partial levels use a logarithmic frequency scale.';
+  }
+
   function chooseElement(preserve = false) {
     const index = ui.pElement.selectedIndex;
     const {voice} = take;
     const s = voice.net.systems[voice.ids[index]];
-    ui.pLaw.textContent = s.law.replaceAll('-',' ')+' · '+session.row.action;
+    ui.pLaw.textContent = [...new Set([s.law,session.row.action])].join(' · ').replaceAll('-',' ');
     ui.pPart.textContent = s.node.replaceAll('_',' ');
     ui.pPart.hidden = voice.ids.length > 1;
     ui.pElement.hidden = voice.ids.length <= 1;
-    ui.pExplanation.textContent = 'The gold point marks the largest relative excursion along the element. '+
-      'The pressure trace shows the rendered left channel. Partial levels use a logarithmic frequency scale.';
+    signalView();
     if (ui.pValues.open) PhysicalNodes.measurements(take,index);
     redraw();
     session.follow(preserve === true);
@@ -254,10 +267,15 @@ function createPhysicalLab(source) {
     const position = Number(ui.pPort.value);
     session.port = position;
     if (reset) {
+      session.envelope = saved?.envelope === true;
       ui.pTune.value = saved?.cents ?? 0;
       ui.pForce.value = saved?.effort ?? 68;
+      ui.pAir.value = !ui.pAirControl.hidden && Number.isInteger(saved?.airRiseMs)
+        ? saved.airRiseMs : 0;
       ui.pFit.value = session.row.observations ? (saved?.calibration ?? 100) : 0;
-      ui.pFrame.value = saved?.frame ?? 2400;
+      // A slow supply is nearly still at 50 ms. Open incoming wind links
+      // at full drive. A saved cursor always wins, even on the first sample.
+      ui.pFrame.value = saved?.frame ?? Math.max(2400,Math.round(ui.pAir.valueAsNumber*hzRate/1000));
       if (saved && [48000,96000,192000].includes(saved.rate)) ui.pRate.value = saved.rate;
     }
     const model = net.systems[net.ports[position].sources[0]];
@@ -267,11 +285,35 @@ function createPhysicalLab(source) {
     ui.pHz.max = max;
     ui.pLo.textContent = short(min)+' Hz';
     ui.pHi.textContent = short(max)+' Hz';
-    const target = '?instrument='+session.row.slug+'&port='+position;
-    ui.pPerform.href = 'https://nuit.one/practice/synesthesia'+target;
-    ui.pInspect.href = 'https://app.yantra4d.com/projects'+target;
-    if (ui.pOnline) ui.pOnline.href = 'https://vibes-lab.madfam.io/?port='+position+'#'+session.row.slug;
+    ui.pInspect.href = 'https://app.yantra4d.com/projects?instrument='+session.row.slug+'&port='+position;
     update('port',saved);
+    rememberAir();
+  }
+
+  function rememberAir() {
+    PhysicalSelection.update({air:ui.pAir.valueAsNumber || null});
+  }
+
+  function syncAir() {
+    const {row,port} = session;
+    const ms = ui.pAirControl.hidden ? 0 : ui.pAir.valueAsNumber;
+    const query = ms ? '&air='+ms : '';
+    ui.pAirTime.value = ms+' ms';
+    ui.pAir.setAttribute('aria-valuetext',ms ? ms+' milliseconds' : 'Immediate');
+    if (ui.pExample) {
+      const trial = row.comparison?.alternate?.rise_ms;
+      const chosen = ms === trial ? 0 : trial;
+      ui.pExample.textContent = chosen ? 'Set air rise to '+chosen+' ms' : 'Use immediate air';
+      ui.pExample.onclick = () => {
+        ui.pAir.value = chosen;
+        update('control');
+        rememberAir();
+        ui.pAir.focus();
+      };
+    }
+    ui.pPerform.href = 'https://nuit.one/practice/synesthesia?instrument='+row.slug+'&port='+port+query;
+    if (ui.pOnline) ui.pOnline.href = 'https://vibes-lab.madfam.io/?port='+port+query+'#'+row.slug;
+    return ms;
   }
 
   function update(mode,saved) {
@@ -283,10 +325,10 @@ function createPhysicalLab(source) {
     if (exact && !ui.pHz.validity.valid) {
       session.follow(true);
       report(Error('Choose a frequency between '+ui.pLo.textContent+' and '+ui.pHi.textContent+'.'));
-      for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline]) el.disabled = true;
+      for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = true;
       return;
     }
-    for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline]) el.disabled = false;
+    for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = false;
     const cents = Number.isFinite(saved?.cents) ? saved.cents : exact ? 1200*Math.log2(ui.pHz.valueAsNumber/base)
       : (mode === 'control' ? session.cents : ui.pTune.valueAsNumber);
     session.cents = Math.max(-1200,Math.min(1200,cents));
@@ -298,11 +340,13 @@ function createPhysicalLab(source) {
     ui.pEffort.value = ui.pForce.value+' / 100';
     ui.pColour.value = ui.pFit.value+' / 100';
     for (const field of [ui.pForce,ui.pFit]) field.setAttribute('aria-valuetext',field.value+'%');
-    const settings = {rate:hzRate,seconds,cents:session.cents,
+    const airRiseMs = syncAir();
+    const settings = {rate:hzRate,seconds,cents:session.cents,...(airRiseMs ? {airRiseMs} : {}),
       velocity:ui.pForce.valueAsNumber/100,calibration:ui.pFit.valueAsNumber/100};
     const voice = api.prepare(program,port,settings);
     const top = Math.max(0.000001,...voice.waves.map(w => w.peak));
-    take = {settings,program,port,voice,top,api,observe:api.observer(voice),request:new AbortController()};
+    take = {settings,program,port,voice,top,api,showEnvelope:session.envelope,
+      observe:api.observer(voice),request:new AbortController()};
     ui.pElement.replaceChildren(...voice.ids.map(i => new Option(
       net.systems[i].node.replaceAll('_',' ')+' · '+net.systems[i].colour+' · #'+(i+1),i)));
     if (mode !== 'port' && index >= 0 && index < voice.ids.length) ui.pElement.selectedIndex = index;
@@ -331,18 +375,34 @@ function createPhysicalLab(source) {
     };
     ui.pHz.oninput = () => update('direct');
     ui.pTune.oninput = () => update('slide');
-    ui.pForce.oninput = ui.pFit.oninput = () => update('control');
+    ui.pAir.onchange = rememberAir;
+    ui.pAir.oninput = ui.pForce.oninput = ui.pFit.oninput = () => update('control');
     ui.pElement.onchange = chooseElement;
     ui.pReset.onclick = () => choosePort(true);
     ui.pPlay.onclick = () => preview(ui.pPlay,session.compact);
     ui.pFrame.oninput = () => {halt(); stopPreview(); redraw();};
     ui.pCycle.onclick = slow;
+    ui.pEnvelope.onclick = () => {
+      if (!take) return;
+      session.envelope = take.showEnvelope = !take.showEnvelope;
+      signalView();
+      redraw();
+    };
+    ui.pMark.onclick = () => {
+      if (take?.envelope?.mark == null) return;
+      halt();
+      stopPreview();
+      ui.pFrame.value = take.envelope.mark;
+      redraw();
+      ui.pFrame.focus();
+    };
     ui.pResponse.onclick = () => {
       if (!take) return;
       const {voice,settings} = take;
       const partials = voice.waves.map(({hz,peak,source,role}) => ({hz,peak,source,role}));
       const result = {...response(settings),controls:voice.port,partials,
-        frame:ui.pFrame.valueAsNumber,element:voice.ids[ui.pElement.selectedIndex]};
+        frame:ui.pFrame.valueAsNumber,element:voice.ids[ui.pElement.selectedIndex],
+        ...(take.showEnvelope ? {view:'envelope',rms_ms:5,channel:'left'} : {})};
       download(session.row.slug+'.response.json',result);
     };
     ui.pWav.onclick = save;
@@ -395,9 +455,15 @@ function createPhysicalLab(source) {
     ui.pProgram.href = links.program;
     ui.pProgram.download = row.slug+'.program.json';
     ui.pFitControl.hidden = !row.observations;
+    ui.pAirControl.hidden = !airActions.has(row.action);
+    const air = PhysicalSelection.read().get('air');
+    if (!ui.pAirControl.hidden && /^(0|[1-9][0-9]{0,3})$/.test(air) &&
+        Number(air) <= 2000 && Number(air)%10 === 0) {
+      saved = {...saved,airRiseMs:Number(air)};
+    }
     ui.tagline.textContent = row.ports+(row.ports === 1 ? ' position' : ' positions')+' · '+
       row.elements+(row.elements === 1 ? ' element' : ' elements')+' · Simulated';
-    PhysicalNodes.evidence(row,root);
+    ui.pExample = PhysicalNodes.evidence(row,root,index.upstream+'/tree/'+index.player_revision);
     status();
     ui.physical.hidden = false;
     choosePort(true,saved);

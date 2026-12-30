@@ -43,11 +43,39 @@ class ProgramsTest(unittest.TestCase):
         cls.app = staticmethod(server.create_app(GUITAR))
 
     def test_public_pins(self):
-        for folder, expected in (("projects", instruments.SOUNDS), ("vendor/spec", instruments.SPEC)):
+        for folder, expected in (("projects", instruments.PLAYER_REVISION), ("vendor/spec", instruments.SPEC)):
             if (ROOT / folder / ".git").exists():
                 commit = subprocess.check_output(["git", "-C", ROOT / folder, "rev-parse", "HEAD"]).decode().strip()
                 self.assertEqual(expected, commit)
         self.assertEqual(set(instruments.rankings().values()), set(range(1, 51)))
+
+    def test_graph_release_still_matches_the_solid_packs(self):
+        # Hash the 62 published cartridge inputs at SOUNDS, independently of
+        # the release that provides the player and the comparison report.
+        digest = hashlib.sha256()
+        for slug in sorted(portable.SOLVERS):
+            for filename in ("project.json", "sound.graph.json", "docs/README.md"):
+                digest.update((slug + "/" + filename + "\n").encode())
+                digest.update(hashlib.sha256((ROOT / "projects" / slug / filename).read_bytes()).digest())
+        self.assertEqual(digest.hexdigest(), "89e3fd0d3013ac6243a178c78cddaaf8d35fa5dad75e74e09251d3aa7bb4d7b1")
+
+    def test_exploratory_comparisons_are_separate_and_pinned(self):
+        reports, hashes = instruments.comparisons()
+        self.assertEqual(set(reports), {"oud", "celesta", "pan-flute", "reed-organ"})
+        for slug, report in reports.items():
+            path = ROOT / "projects" / slug
+            study = read_complex(path / "project.json")
+            graph = (path / "sound.graph.json").read_bytes()
+            program = compile_program(study["graph"])
+            raw = canonical_json(program) + b"\n"
+            self.assertEqual(hashes[slug]["program_sha256"], instruments.digest(raw))
+            row = instruments.descriptor(study, program, raw, graph)
+            self.assertNotIn("validation", row)
+            self.assertEqual(row["comparison"], report)
+            self.assertNotIn("comparison", instruments.descriptor(study, program, raw, graph + b"\n"))
+            self.assertNotIn("comparison", instruments.descriptor(study, program, raw + b"\n", graph))
+        self.assertEqual(reports["pan-flute"]["alternate"]["rise_ms"], 400)
+        self.assertEqual(reports["reed-organ"]["alternate"]["rise_ms"], 1400)
 
     def test_inputs_and_program_identity(self):
         headers, payload = call(self.app)
@@ -117,6 +145,9 @@ class ProgramsTest(unittest.TestCase):
         catalogue = json.loads(re.search(rb'id="catalogue">(.+?)</script>', page)[1])
         row, = catalogue["instruments"]
         self.assertEqual(row["sha256"], head["X-Vibes-Program"])
+        self.assertEqual(catalogue["revision"], instruments.SOUNDS)
+        self.assertEqual(catalogue["player_revision"], instruments.PLAYER_REVISION)
+        self.assertEqual(head["X-Vibes-Player"], instruments.PLAYER_REVISION)
         self.assertEqual(len(catalogue["checks"]), 3)
         for view in instruments.VIEWS:
             key = "classical-guitar."+view+".json.gz"

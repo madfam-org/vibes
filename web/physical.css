@@ -19,12 +19,22 @@
 #physical .value{margin-bottom:3px}
 #physical .value:has(:invalid){border-color:#75203a}
 #physical input[type=range]{height:38px}
+#physical input[type=range]:focus-visible{outline-offset:-1px}
+#pSignal{font-weight:400}
+.p-window{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;margin-top:2px}
+#physical .p-window button{min-height:44px;font-size:15px;font-variant-numeric:tabular-nums}
+#physical .p-range label{flex-wrap:wrap;gap:2px 4px}
 @media(pointer:coarse){
   #physical input[type=range],#pHz{height:44px}
   #physical .drive>.value{padding-block:0}
 }
 #physical .ends{gap:4px;margin-top:0}
 .p-range{margin-top:19px}
+.p-range output{white-space:nowrap;font-variant-numeric:tabular-nums}
+#pScores table{margin:4px 0 12px}
+#pScores button{min-height:44px;margin-right:16px}
+#pScores :is(th,td){white-space:normal}
+#pScores .measure{white-space:nowrap}
 .p-range label,.p-links,#pTrace,.p-annotate{display:flex;justify-content:space-between;gap:6px;align-items:center}
 #pReset{margin-top:6px}
 #pError{color:#75203a;font-weight:700}
@@ -80,7 +90,11 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #physical .drive>.value{grid-column:1;min-height:42px}
   #pTune,.drive>.ends{grid-column:1}
   #physical .p-range{grid-row:1/span 4;grid-column:2;margin:0}
-  #physical #pFitControl{grid-column:3}
+  #physical :is(#pAirControl,#pFitControl){grid-column:3}
+  #physical .drive:has(#pAirControl:not([hidden]) + #pFitControl:not([hidden])){
+    grid-template-columns:minmax(164px,1.3fr) 0.85fr 1fr 1.1fr;column-gap:3%
+  }
+  #physical #pAirControl:not([hidden]) + #pFitControl{grid-column:4}
   #physical .p-range input{margin-top:8px}
   #pReset{justify-self:start}
   #pFiles{grid-column:1/2;margin:0;border-bottom:none}
@@ -96,7 +110,12 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #physical .drive>.value{margin-top:0;grid-column:2;grid-row:1}
   #physical .drive>label{align-self:center}
   #physical .drive>.ends,#pTune,#pError{grid-column:1/-1}
-  #physical .p-range,#physical #pFitControl{grid-row:4;grid-column:auto;margin-top:13px}
+  #physical .drive:has(#pAirControl:not([hidden]) + #pFitControl:not([hidden])){
+    grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px
+  }
+  #physical .p-range,#physical :is(#pAirControl,#pFitControl){grid-row:4;grid-column:auto;margin-top:13px}
+  #physical #pAirControl:not([hidden]) + #pFitControl{grid-column:1/-1;grid-row:5}
+  #physical #pAirControl .ends{display:none}
   #physical .p-range input{margin-top:0}
   #physical #pFitControl .ends{display:none}
   #pReset{margin:0}

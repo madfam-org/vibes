@@ -122,6 +122,29 @@ test('tuning preserves the inspected node and separates driven, sympathetic and 
   assert.equal(ui.pNode.value,wiring.elements[voice.ids[0]]);
 });
 
+test('the full envelope reports the first 90% crossing of actual 5 ms RMS', () => {
+  const {envelope} = vm.runInNewContext(
+    readFileSync(join(__dirname,'web/physical-plots.js'),'utf8')+'\nPhysicalPlots');
+  for (const rate of [48000,96000,192000]) {
+    const window = rate*0.005;
+    const channel = new Float32Array(4*window);
+    channel.fill(-0.89,0,window);
+    channel.fill(0.92,window,2*window);
+    channel.fill(-1,2*window,3*window);
+    channel.fill(0.5,3*window,4*window);
+    const levels = envelope(channel,rate);
+    assert.equal(levels.top,1);
+    assert.equal(levels.mark,window*1.5);
+    assert.equal(levels.step,window);
+    assert.equal(levels.rms[3],0.5);
+    assert.equal(envelope(new Float32Array(1000),rate).mark,null);
+    channel.fill(0);
+    channel[0] = -1;
+    channel.fill(0.5,2*window,2*window+3);
+    assert.equal(envelope(channel.subarray(0,2*window+3),rate).mark,2*window+1);
+  }
+});
+
 if (process.env.VIBES_TEST_RELEASE) {
   test('every staged program maps its graph and produces a non-silent, reversible opening', async () => {
     const {gunzipSync} = require('node:zlib');
@@ -134,7 +157,7 @@ if (process.env.VIBES_TEST_RELEASE) {
     assert.equal(new Set(instruments.map(i=>i.slug)).size,62);
     assert.deepEqual(instruments.filter(i=>i.rank).map(i=>i.rank),Array.from({length:50},(_,i)=>i+1));
     const portable = portableWorker();
-    let positions = 0;
+    let positions = 0, winds = 0, notes = 0;
     for (const row of instruments) {
       const read = type => gunzipSync(readFileSync(join(path,'instruments',row.slug+'.'+type+'.json.gz')));
       const bytes = read('program');
@@ -157,6 +180,18 @@ if (process.env.VIBES_TEST_RELEASE) {
       positions += net.ports.length;
       const voice = prepare(program,row.start,settings);
       const observe = observer(voice);
+      notes += row.comparison?.comparisons || 0;
+      if (['lip','bellows','jet','single-reed','double-reed','flue','breath'].includes(row.action)) {
+        winds++;
+        const control = {...settings,airRiseMs:row.comparison?.alternate?.rise_ms || 600};
+        const driven = prepare(program,row.start,control);
+        assert.equal(driven.f0,voice.f0);
+        const prefix = new Renderer(driven).read(4802);
+        const output = portable(program,row.start,control).channels;
+        for (const [i,lane] of prefix.entries()) {
+          assert.deepEqual(Buffer.from(output[i].buffer,0,lane.byteLength),Buffer.from(lane.buffer),row.slug);
+        }
+      }
       const before = observe(0.05).span.map(s=>s.points.slice());
       observe(0.13);
       assert.ok(before.length && before.every(line=>line.every(Number.isFinite)),row.slug);
@@ -173,5 +208,7 @@ if (process.env.VIBES_TEST_RELEASE) {
       }
     }
     assert.equal(positions,3575);
+    assert.equal(winds,19);
+    assert.equal(notes,72);
   });
 }

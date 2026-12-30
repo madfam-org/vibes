@@ -34,6 +34,9 @@ docs/**
 !projects/docs/importer/
 !projects/docs/importer/sources.py
 !projects/docs/instruments/
+!projects/docs/instruments/bench/
+!projects/docs/instruments/bench/observations/
+!projects/docs/instruments/bench/observations/snapshot.json
 !projects/docs/instruments/design/
 !projects/docs/instruments/design/__init__.py
 !projects/docs/instruments/design/catalogue.py
