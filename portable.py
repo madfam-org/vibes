@@ -80,7 +80,8 @@ def template():
     for font in WEB.glob("*.woff2"):
         styles = styles.replace(f"url(/{font.name})", f"url(data:font/woff2;base64,{b64(font.read_bytes())})")
     script = bundle()+"\n"+"\n".join((WEB / name).read_text() for name in (
-        "lab-core.js", "graph-files.js", "physical-plots.js", "physical-nodes.js", "physical.js", "portable.js",
+        "dsp.js", "lab-core.js", "graph-files.js", "physical-spectrum.js", "physical-plots.js",
+        "physical-nodes.js", "physical.js", "portable.js",
     ))
     if "</script" in script.lower() or "</style" in styles.lower() or "url(/" in styles:
         raise ValueError("Unexpected embedded resource.")

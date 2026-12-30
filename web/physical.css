@@ -20,7 +20,27 @@
 #physical .value:has(:invalid){border-color:#75203a}
 #physical input[type=range]{height:38px}
 #physical input[type=range]:focus-visible{outline-offset:-1px}
-#pSignal{font-weight:400}
+#pSignal,#pBandTitle{font-weight:400}
+#physical:has(#pSpectrum[aria-expanded=true]) #pBands{cursor:crosshair;touch-action:manipulation}
+#physical #pMeter{border-block:1px solid #cdc6d0;padding:18px 0 16px;margin-top:8px}
+.p-measure{display:grid;grid-template-columns:minmax(112px,1fr) minmax(132px,1fr) auto auto;gap:0 22px;align-items:end}
+.p-measure select,#pProbe{margin:6px 0 0}
+#pProbe{display:block;padding:8px 12px;font-weight:500;min-height:46px;border:1.6px solid var(--ink);border-radius:8px}
+#pProbe::placeholder{color:#63596b}
+#pProbe:focus-visible{outline:3px solid #1f63ad;outline-offset:3px}
+#pProbe:invalid{border-color:#75203a}
+#pMeter button{min-height:46px;justify-self:start}
+#physical :is(#pBins,#pAtDrive,#pFindPeak,#pSpectrum):disabled{color:#595959;cursor:default;text-decoration:none}
+#pMeasureState{display:flex;flex-wrap:wrap;justify-content:space-between;margin:15px 0 4px;gap:4px 20px}
+#pLevel{color:var(--forest)}
+#pMeter:has(:invalid) #pLevel{color:#75203a}
+#pProbeHint{font-size:15px;line-height:1.5;text-wrap:pretty}
+#physical:has(#pSpectrum[aria-expanded=true]) #pLow{padding-left:31px}
+#pStrongest{text-align:center}
+@media(max-width:680px),(min-width:961px) and (max-width:1040px){
+  .p-measure{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);column-gap:14px}
+  #pMeasureState{margin-top:2px}
+}
 .p-window{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;margin-top:2px}
 #physical .p-window button{min-height:44px;font-size:15px;font-variant-numeric:tabular-nums}
 #physical .p-range label{flex-wrap:wrap;gap:2px 4px}

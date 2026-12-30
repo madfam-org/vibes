@@ -152,6 +152,7 @@ function createPhysicalLab(source) {
         current.job = null;
         report(error);
         ui.pPeak.textContent = 'Unavailable';
+        if (current.spectrum) ui.pStrongest.textContent = 'Unavailable';
       }
       throw error;
     });
@@ -191,6 +192,8 @@ function createPhysicalLab(source) {
       frame:ui.pFrame.valueAsNumber,effort:ui.pForce.valueAsNumber,
       calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value),
       ...(take.settings.airRiseMs ? {airRiseMs:take.settings.airRiseMs} : {}),
+      ...(take.spectrum ? {spectrum:true,windowMs:Number(ui.pWindow.value),
+        probeHz:ui.pProbe.validity.valid && ui.pProbe.value ? ui.pProbe.valueAsNumber : null} : {}),
       ...(take.showEnvelope ? {envelope:true} : {})};
     ui.pOffline.textContent = 'Cancel download';
     try {
@@ -239,11 +242,20 @@ function createPhysicalLab(source) {
 
   function signalView() {
     const wide = take.showEnvelope;
+    const measured = take.spectrum;
+    ui.pMeter.hidden = ui.pBins.hidden = !measured;
+    ui.pSpectrum.setAttribute('aria-expanded',String(measured));
+    ui.pSpectrum.textContent = measured ? 'Show partials' : 'Show spectrum';
+    ui.pBandTitle.textContent = measured ? 'Output spectrum' : 'Partial levels';
+    ui.pBands.setAttribute('aria-label',measured ? 'Left channel amplitude by frequency'
+      : 'Strength of each modelled partial by frequency');
     ui.pSignal.textContent = wide ? 'Level envelope' : 'Pressure wave';
     ui.pWave.setAttribute('aria-label',wide ? 'Left channel RMS over the complete gesture' : 'Left channel pressure over time');
     ui.pEnvelope.textContent = wide ? 'Show cycles' : 'Show envelope';
     ui.pMark.hidden = true;
-    ui.pExplanation.textContent = wide
+    ui.pExplanation.textContent = measured
+      ? 'The spectrum uses the rendered left channel. Move the time slider to follow the sound. The strongest peak can differ from the drive frequency.'
+      : wide
       ? 'The envelope shows the level of the left channel in 5 ms steps. Jump to the first step at 90% of its peak, then switch to cycles at that instant.'
       : 'The gold point marks the largest relative excursion along the element. The pressure trace shows the rendered left channel. Partial levels use a logarithmic frequency scale.';
   }
@@ -268,6 +280,9 @@ function createPhysicalLab(source) {
     session.port = position;
     if (reset) {
       session.envelope = saved?.envelope === true;
+      session.spectrum = saved?.spectrum === true;
+      ui.pWindow.value = [32,96,320].includes(saved?.windowMs) ? saved.windowMs : 96;
+      ui.pProbe.value = Number.isFinite(saved?.probeHz) && saved.probeHz>=20 && saved.probeHz<=20000 ? saved.probeHz : '';
       ui.pTune.value = saved?.cents ?? 0;
       ui.pForce.value = saved?.effort ?? 68;
       ui.pAir.value = !ui.pAirControl.hidden && Number.isInteger(saved?.airRiseMs)
@@ -322,7 +337,10 @@ function createPhysicalLab(source) {
     cancelTake();
     const {base,program,port,api,net} = session;
     const exact = mode === 'direct';
-    if (exact && !ui.pHz.validity.valid) {
+    ui.pSpectrum.disabled = exact && !ui.pHz.validity.valid;
+    if (ui.pSpectrum.disabled) {
+      ui.pBins.hidden = ui.pBins.disabled = ui.pMeter.hidden = true;
+      ui.pSpectrum.setAttribute('aria-expanded','false');
       session.follow(true);
       report(Error('Choose a frequency between '+ui.pLo.textContent+' and '+ui.pHi.textContent+'.'));
       for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = true;
@@ -345,7 +363,7 @@ function createPhysicalLab(source) {
       velocity:ui.pForce.valueAsNumber/100,calibration:ui.pFit.valueAsNumber/100};
     const voice = api.prepare(program,port,settings);
     const top = Math.max(0.000001,...voice.waves.map(w => w.peak));
-    take = {settings,program,port,voice,top,api,showEnvelope:session.envelope,
+    take = {settings,program,port,voice,top,api,showEnvelope:session.envelope,spectrum:session.spectrum,
       observe:api.observer(voice),request:new AbortController()};
     ui.pElement.replaceChildren(...voice.ids.map(i => new Option(
       net.systems[i].node.replaceAll('_',' ')+' · '+net.systems[i].colour+' · #'+(i+1),i)));
@@ -396,12 +414,45 @@ function createPhysicalLab(source) {
       redraw();
       ui.pFrame.focus();
     };
+    ui.pSpectrum.onclick = () => {
+      if (!take) return;
+      session.spectrum = take.spectrum = !take.spectrum;
+      signalView();
+      redraw();
+    };
+    ui.pWindow.onchange = redraw;
+    ui.pProbe.oninput = redraw;
+    ui.pFindPeak.onclick = () => {
+      const peak = take?.slice?.peak;
+      const auto = ui.pProbe.validity.valid && ui.pProbe.value === '';
+      ui.pProbe.value = auto && peak ? Number(peak.hz.toFixed(5)) : '';
+      redraw();
+    };
+    ui.pAtDrive.onclick = () => {
+      if (!take) return;
+      ui.pProbe.value = Number(take.voice.f0.toFixed(5));
+      redraw();
+    };
+    ui.pBands.onclick = event => {
+      if (!take?.spectrum || !take.channels) return;
+      const box = ui.pBands.getBoundingClientRect();
+      const part = Math.max(0,Math.min(1,(event.clientX-box.left-36)/(box.width-41)));
+      const {low,high} = PhysicalSpectrum;
+      ui.pProbe.value = Number((low*(high/low)**part).toFixed(2));
+      redraw();
+    };
+    ui.pBins.onclick = () => {
+      if (!take?.spectrum || !take.slice) return;
+      const name = [session.row.slug,session.port,take.slice.frame,take.slice.ms+'ms'].join('-');
+      download(name+'.spectrum.csv',new Blob([PhysicalSpectrum.csv(take.slice)],{type:'text/csv;charset=utf-8'}));
+    };
     ui.pResponse.onclick = () => {
       if (!take) return;
       const {voice,settings} = take;
       const partials = voice.waves.map(({hz,peak,source,role}) => ({hz,peak,source,role}));
       const result = {...response(settings),controls:voice.port,partials,
         frame:ui.pFrame.valueAsNumber,element:voice.ids[ui.pElement.selectedIndex],
+        ...(take.spectrum && take.slice ? {spectrum:PhysicalSpectrum.summary(take.slice,take.probe)} : {}),
         ...(take.showEnvelope ? {view:'envelope',rms_ms:5,channel:'left'} : {})};
       download(session.row.slug+'.response.json',result);
     };

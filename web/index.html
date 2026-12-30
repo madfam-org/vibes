@@ -17,6 +17,7 @@
   <script defer src="/graph-files.js"></script>
   <script defer src="/lab-core.js"></script>
   <script defer src="/listen.js"></script>
+  <script defer src="/physical-spectrum.js"></script>
   <script defer src="/physical-plots.js"></script>
   <script defer src="/physical-nodes.js"></script>
   <script defer src="/physical.js"></script>
@@ -295,11 +296,29 @@
             </div>
           </figure>
           <figure>
-            <figcaption>Partial levels <span id="pWaves"></span></figcaption>
+            <figcaption><strong id="pBandTitle">Partial levels</strong> <span id="pWaves"></span></figcaption>
             <canvas id="pBands" aria-label="Strength of each modelled partial by frequency"></canvas>
             <div class="ends"><span id="pLow"></span><span id="pStrongest"></span><span id="pHigh"></span></div>
+            <div class="p-window">
+              <button id="pSpectrum" type="button" aria-controls="pBands pMeter" aria-expanded="false">Show spectrum</button>
+              <button id="pBins" type="button" hidden>Save spectrum CSV</button>
+            </div>
           </figure>
         </div>
+        <section id="pMeter" aria-label="Measure rendered sound" hidden>
+          <div class="p-measure">
+            <label>Window<select id="pWindow">
+              <option value="32">32 ms</option>
+              <option value="96" selected>96 ms</option>
+              <option value="320">320 ms</option>
+            </select></label>
+            <label>Probe (Hz)<input id="pProbe" type="number" step="any" min="20" max="20000" inputmode="decimal" placeholder="Peak" aria-describedby="pLevel pRange pProbeHint"></label>
+            <button id="pFindPeak" type="button">Follow peak</button>
+            <button id="pAtDrive" type="button">Use drive</button>
+          </div>
+          <div id="pMeasureState"><strong id="pLevel"></strong><span id="pRange"></span></div>
+          <p id="pProbeHint">Select a point or enter a frequency from 20 to 20,000 Hz to hold it. A longer window separates nearby peaks.</p>
+        </section>
         <p class="p-note" id="pExplanation"></p>
         <div class="graph-title p-wiring"><h2>Node graph</h2><span id="pCount"></span></div>
         <div class="graph-area">

@@ -218,3 +218,77 @@ if (process.env.VIBES_TEST_RELEASE) {
     assert.equal(notes,72);
   });
 }
+
+const spectrum = require('./web/physical-spectrum.js');
+
+test('a non-bin-centred tone has the same pressure amplitude at all three spans', () => {
+  const rate = 48000;
+  const wave = Float32Array.from({length:rate}, (_,i) => 0.12+0.25*Math.sin(2*Math.PI*783.991*i/rate));
+  for (const ms of [32,96,320]) {
+    const s = spectrum.analyse(wave,rate/2,ms);
+    assert.equal(s.length,48*ms);
+    assert.equal(s.first,rate/2-24*ms);
+    assert.equal(s.step,rate/s.size);
+    assert.ok(Math.abs(s.peak.hz-783.991)<0.04);
+    assert.ok(Math.abs(s.peak.dbfs-20*Math.log10(.25))<0.001);
+    const v = spectrum.probe(s,783.991);
+    assert.equal(v.hz,783.991);
+    assert.ok(Math.abs(v.dbfs-20*Math.log10(.25))<0.001);
+  }
+});
+
+test('a held frequency is independent of the strongest peak, frame and other windows', () => {
+  const wave = Float32Array.from({length:48000}, (_,i) => {
+    const x = 2*Math.PI*440*i/48000;
+    return i<24000 ? .3*Math.sin(x) : .02*Math.sin(x)+.2*Math.sin(2*x);
+  });
+  const first = spectrum.analyse(wave,0,96);
+  const last = spectrum.analyse(wave,wave.length-1,96);
+  assert.equal(first.first,0);
+  assert.equal(last.first+last.length,wave.length);
+  assert.ok(Math.abs(first.peak.hz-440)<.05);
+  assert.ok(Math.abs(last.peak.hz-880)<.05);
+  assert.ok(Math.abs(spectrum.probe(first,440).dbfs-20*Math.log10(.3))<.01);
+  assert.ok(Math.abs(spectrum.probe(last,440).dbfs-20*Math.log10(.02))<.01);
+  assert.ok(Math.abs(spectrum.probe(last,880).dbfs-last.peak.dbfs)<.01);
+});
+
+test('each exported bin agrees with a direct transform including DC and Nyquist', () => {
+  const wave = Float32Array.from({length:1536}, (_,i) => Math.sin(i*0.45)*.11+Math.cos(.03*i*i)*.2+(i%2)*.04);
+  const slice = spectrum.analyse(wave,20,32);
+  const rows = spectrum.csv(slice).trim().split('\r\n').slice(1);
+  assert.equal(rows.length,2049);
+  const mean = wave.reduce((s,v) => s+v,0)/wave.length;
+  for (const k of [0,1,2,35,293,1755,2047,2048]) {
+    let a = 0, b = 0, sum = 0;
+    for (let i=0; i<wave.length; ++i) {
+      const gain = Math.sin(Math.PI*i/(wave.length-1))**2;
+      const x = (wave[i]-mean)*gain;
+      sum += gain;
+      a += x*Math.cos(2*Math.PI*i*k/4096);
+      b += x*Math.sin(2*Math.PI*i*k/4096);
+    }
+    const expected = Math.hypot(a,b)*(k===0 || k===2048 ? 1 : 2)/sum;
+    const fields = rows[k].split(',');
+    assert.equal(fields.length,12);
+    assert.equal(+fields[8],k);
+    assert.equal(+fields[9],48000*k/4096);
+    assert.ok(Math.abs(+fields[10]-expected)<1e-12);
+    assert.ok(Math.abs(+fields[11]-20*Math.log10(expected))<1e-7);
+  }
+});
+
+test('silence has no spectral peak or fabricated level and a bad window is rejected', () => {
+  const wave = new Float32Array(48000);
+  const slice = spectrum.analyse(wave,11000,96);
+  assert.equal(slice.peak,null);
+  assert.equal(spectrum.probe(slice,220).dbfs,null);
+  assert.equal(spectrum.csv(slice).includes('Infinity'),false);
+  for (const hz of [NaN,-1,0,19.999,20001,Infinity]) assert.equal(spectrum.probe(slice,hz),null);
+  for (const frame of [-1,.5,wave.length]) assert.throws(() => spectrum.analyse(wave,frame,32),RangeError);
+  assert.throws(() => spectrum.analyse(wave,0,70),RangeError);
+  assert.throws(() => spectrum.analyse(wave,0,32,96000),RangeError);
+  assert.throws(() => spectrum.analyse(wave.slice(0,1500),0,32),RangeError);
+  wave[30]=NaN;
+  assert.throws(() => spectrum.analyse(wave,0,32),RangeError);
+});

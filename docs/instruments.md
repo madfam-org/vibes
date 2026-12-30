@@ -46,6 +46,47 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    model, zero-based position and air rise. Laboratory drive and effort settings stay
    in the lab. Synesthesia is part of the signed-in practice workflow.
 
+## Measure the rendered signal
+
+Open [xylophone G5](https://vibes-lab.madfam.io/?port=26#xylophone).
+Choose **Show spectrum** below **Partial levels**. Scrub the time slider to
+watch the mallet contact give way to the ringing bar. Switch back with
+**Show partials** to see the individual components supplied by the model.
+
+- The marker follows the strongest local maximum from 20 Hz to 20 kHz.
+  Choose **Hold peak** to track its level as the sound changes. Select
+  **Follow peak** to resume the search at each frame.
+  A harmonic, a second string or the noise of an impact can dominate.
+  This peak alone cannot identify the fundamental.
+- **Use drive** copies the current drive frequency to the probe. Select
+  another point on the logarithmic axis or type its frequency in hertz.
+  The gold marker stays at that frequency while time, effort and drive change.
+  Clear the field to follow the peak again.
+- A **32 ms** window follows fast changes. **96 ms** is the default.
+  **320 ms** helps separate nearby frequencies and resolves more cycles of
+  a bass note. The readout shows the interval in milliseconds. At a boundary
+  the complete window shifts into the three-second render.
+- **Save spectrum CSV** exports every bin from DC through 24 kHz, including
+  frequencies outside the plotted range. **Save response** includes the
+  current frame, window, peak and probe when this view is active. **Save
+  offline lab** retains the selection and recomputes it from the graph.
+
+The input is the rendered left channel at 48 kHz, before playback gain and
+WAV quantisation. Changing the WAV export rate leaves this preview unchanged.
+The meter subtracts the window mean, applies a [symmetric Hann window](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.windows.hann.html)
+and uses the next power of two at least twice the window length. We divide
+the magnitudes by the sum of the window weights and double the interior
+positive bins. A full-scale sinusoid centred on an isolated bin reads about
+0 dBFS. A zero amplitude has a blank logarithmic level in CSV.
+
+The chart covers −120 to 0 dBFS and retains the maximum bin in each horizontal
+pixel. For a local peak above the floor, we use [quadratic interpolation](https://www.dsprelated.com/freebooks/sasp/Quadratic_Interpolation_Spectral_Peaks.html)
+of three log magnitudes to estimate its frequency. The probe evaluates the
+windowed samples at the requested frequency directly. Zero padding increases
+the density of the grid. The time span still limits how well it separates
+frequencies. Levels describe this digital simulation. A physical specimen
+and a calibrated microphone are needed for room measurements.
+
 ## Follow the attack
 
 Open [pan flute G4](https://vibes-lab.madfam.io/?port=0&air=400#pan-flute)
