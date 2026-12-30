@@ -65,7 +65,13 @@ remain unmeasured against their own physical specimens.
 
 ## Reuse a study
 
-**Save this study** groups four distinct files.
+Open **Save this study** to choose what to keep.
+
+- **Save offline lab** makes an HTML file with the model, its graph and all
+  playing positions. It opens at the same drive frequency, effort, calibration,
+  time sample, element, node and export rate. These controls stay in your browser.
+  Open the file in a current browser with JavaScript and gzip decompression
+  enabled. Use **Play model** to listen. No recording or local server is needed.
 
 - **Node graph** carries the published bytes, including the MIT notice.
 - **Compiled program** contains the entire network. Its SHA-256 is over the
@@ -82,6 +88,35 @@ The existing two guitar pluck studies keep their `instrument.sound.v1` bank
 and tuning range. A performance program is a separate data type. Recording
 comparisons remain available on the [recording studies](listening.md).
 
+## Take a collection offline
+
+In [Physical models](https://vibes-lab.madfam.io/?source=physical),
+clear any search and choose **Save all 62 models offline**. This
+[download](https://vibes-lab.madfam.io/api/v1/instruments?view=collection)
+contains every position, graph and program in the physical collection.
+
+From a [local checkout](../README.md#run-locally), choose instrument slugs
+in display order. The first opens at its reference position. Switch models
+with **Physical model**. Only the selected instrument is unpacked.
+
+```sh
+export PYTHONPATH=vendor/spec/src
+.venv/bin/python portable.py classical-guitar qanun tabla --out ../trio.html
+.venv/bin/python portable.py --top-50 --out ../fifty.html
+.venv/bin/python portable.py --all --out ../collection.html
+```
+
+Each command writes a new file and refuses to overwrite an existing one.
+The full collection includes twelve companion instruments. Use
+**Open in Vibes Lab** to return to the same playing position online.
+External links to the design, source notes and Nuit One also need a connection.
+
+Each HTML file carries the MIT graphs, the solver and the Vibes source and
+notices. The same nine modules run inside the file. The packager resolves
+their fixed imports for local playback. The browser checks each compressed
+object and the uncompressed program with SHA-256 when Web Crypto is available.
+Keep the release hashes separately to verify a file from another computer.
+
 ## API
 
 `GET /api/v1/instruments` returns the sound commons and compiler commits
@@ -91,8 +126,15 @@ public solid commons commit. `start` is the zero-based preview position.
 `observations` counts calibration inputs, separate from `validation.pairs`.
 
 Add `?slug=classical-guitar` for the program, `&view=graph` for the
-original graph or `&view=nodes` for its topology. In the program,
-`instrument.ports[i].sources` indexes `instrument.systems`. The topology’s
+original graph, `&view=nodes` for its topology or `&view=player` for the
+offline HTML at the reference position. The download carries the program's
+digest in `X-Vibes-Program`. The web interface adds your controls locally.
+
+Use `?view=collection` alone to request all physical models in one
+file. HEAD returns `X-Vibes-Models` and `X-Vibes-Bytes` without reading
+the compressed objects. A GET streams one object at a time.
+
+In the program, `instrument.ports[i].sources` indexes `instrument.systems`. The topology’s
 `elements` array maps the same indices to node IDs. It follows compiler
 references through the parallel sockets. File order and name prefixes
 are immaterial. Graph and program transfers support gzip.

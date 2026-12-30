@@ -1,4 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// A file URL can only change its fragment. Keep its position and node there
+// so bookmarks and Back also work when the lab has no server.
+const PhysicalSelection = (() => {
+  const local = () => location.protocol === 'file:';
+  const slug = () => location.hash.slice(1).split('?')[0];
+  const read = () => new URLSearchParams(local() ? location.hash.split('?')[1] : location.search);
+  function update(fields) {
+    const query = read();
+    for (const [key,value] of Object.entries(fields)) {
+      if (value == null) query.delete(key);
+      else query.set(key,value);
+    }
+    const path = new URL(location.href);
+    if (local()) path.hash = slug()+(query.size ? '?'+query : '');
+    else path.search = query;
+    if (path.href !== location.href) history.replaceState(null,'',path);
+  }
+  function open(next) {
+    if (!local()) update({port:null,node:null});
+    location.hash = next;
+  }
+  return {slug, read, update, open};
+})();
+
 // Keep every socket addressable, including intermediate parallel junctions.
 const PhysicalNodes = (() => {
   const titles = {
@@ -44,7 +68,7 @@ const PhysicalNodes = (() => {
   }
 
   function setup(net, links, selected, getVoice) {
-    let initial = new URLSearchParams(location.search).get('node');
+    let initial = PhysicalSelection.read().get('node');
     const nodes = new Map(links.nodes.map(n => [n.id,n]));
     const outputs = new Map(links.nodes.map(n => [n.id,[]]));
     for (const n of links.nodes) {
@@ -58,10 +82,7 @@ const PhysicalNodes = (() => {
       const node = nodes.get(id);
       ui.pNode.value = id;
       ui.pMeaning.textContent = describe(net,node,links.elements.indexOf(id),getVoice());
-      const path = new URL(location.href);
-      if (id === links.elements[selected()]) path.searchParams.delete('node');
-      else path.searchParams.set('node',id);
-      if (path.href !== location.href) history.replaceState(null,'',path);
+      PhysicalSelection.update({node:id === links.elements[selected()] ? null : id});
       function socket(n, text, here) {
         const el = element(here ? 'div' : 'button','socket',label(n));
         el.append(element('span','',text));

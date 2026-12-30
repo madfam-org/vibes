@@ -154,17 +154,25 @@ class Programs:
                 raise ValueError("Unexpected instrument source.")
         return self
 
-    def read(self, slug, view, compressed):
+    def _object(self, slug, view):
         if slug not in self.rows or view not in VIEWS:
             raise ValueError("Unknown instrument or view.")
         key = f"{slug}.{view}.json.gz"
         if self.directory is None:
-            data = self.local[key]
-        else:
-            path = self.directory / key
-            if path.is_symlink() or not path.is_file():
-                raise ValueError("Missing program.")
-            data = path.read_bytes()
+            return key, self.local[key]
+        path = self.directory / key
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Missing program.")
+        return key, path
+
+    def compressed_size(self, slug, view):
+        """A collection HEAD needs lengths, never the whole set of payloads."""
+        _, obj = self._object(slug, view)
+        return len(obj) if isinstance(obj, bytes) else obj.stat().st_size
+
+    def read(self, slug, view, compressed):
+        key, obj = self._object(slug, view)
+        data = obj if isinstance(obj, bytes) else obj.read_bytes()
         if digest(data) != self.checks[key]:
             raise ValueError("Unexpected instrument digest.")
         return data if compressed else gzip.decompress(data)

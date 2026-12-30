@@ -15,13 +15,40 @@ from pathlib import Path
 from hyperobjects_sound import read_complex
 from hyperobjects_sound.graph import compile_program
 from instruments import wiring
+from portable import bundle
 g = read_complex(Path("projects/classical-guitar/project.json"))["graph"]
 p = compile_program(g)
-print(json.dumps([p, wiring(g, p["instrument"])]))
+print(json.dumps([p, wiring(g, p["instrument"]), bundle()]))
 `],{cwd:__dirname, maxBuffer:8*1024*1024}));
-const [program,wiring] = programAndWiring;
+const [program,wiring,playerCode] = programAndWiring;
 const port = 62;
 const settings = {rate:48000, seconds:0.25, velocity:0.68, calibration:1};
+
+// Include the same script text the browser spins up in its offline worker.
+function portableWorker() {
+  let result;
+  const self = {postMessage:value => {result = value;}};
+  const body = vm.runInNewContext(playerCode+'\nsynthesis.toString()');
+  vm.runInNewContext('('+body+')().listen()', {self,TextEncoder,structuredClone});
+  return (program,port,settings,file=false) => {
+    result = null;
+    self.onmessage({data:{program,port,settings,file}});
+    assert.equal(result.error,undefined);
+    return result;
+  };
+}
+
+test('the portable worker preserves 24-bit stereo when retuned at each export rate', async () => {
+  const {prepare} = await import(root+'perform.mjs');
+  const {Renderer,wav} = await import(root+'audio.mjs');
+  const render = portableWorker();
+  for (const rate of [48000,96000,192000]) {
+    const config = {...settings,rate,cents:23.145,velocity:0.69,calibration:0.99};
+    const reference = new Renderer(prepare(program,port,config));
+    const expected = wav(reference.read(reference.remaining),rate);
+    assert.deepEqual(Buffer.from(render(program,port,config,true).pcm),Buffer.from(expected));
+  }
+});
 
 test('the first pressure trace and the finished stereo response share the same samples', async () => {
   const {prepare} = await import(root+'perform.mjs');
@@ -106,6 +133,7 @@ if (process.env.VIBES_TEST_RELEASE) {
     const {instruments} = JSON.parse(readFileSync(join(path,'instruments.json')));
     assert.equal(new Set(instruments.map(i=>i.slug)).size,62);
     assert.deepEqual(instruments.filter(i=>i.rank).map(i=>i.rank),Array.from({length:50},(_,i)=>i+1));
+    const portable = portableWorker();
     let positions = 0;
     for (const row of instruments) {
       const read = type => gunzipSync(readFileSync(join(path,'instruments',row.slug+'.'+type+'.json.gz')));
@@ -135,6 +163,10 @@ if (process.env.VIBES_TEST_RELEASE) {
       assert.deepEqual(observe(0.05).span.map(s=>s.points),before,row.slug);
       const opening = new Renderer(voice).read(4802);
       assert.equal(opening.length,2);
+      const output = portable(program,row.start,settings).channels;
+      for (const [i,lane] of opening.entries()) {
+        assert.deepEqual(Buffer.from(output[i].buffer,0,lane.byteLength),Buffer.from(lane.buffer),row.slug);
+      }
       for (const lane of opening) {
         assert.ok(lane.every(x=>Number.isFinite(x) && Math.abs(x)<1),row.slug);
         assert.ok(lane.some(x=>Math.abs(x)>1e-6),row.slug);

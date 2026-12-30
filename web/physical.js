@@ -1,32 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The lab studies one driven response. Live musical timing belongs to Nuit One.
-const Physical = (() => {
-  const url = '/api/v1/instruments';
+function createPhysicalLab(source) {
   const hzRate = 48000, seconds = 3;
   let manifest, player, session, take, timer, frameRequest;
   const stopError = () => new DOMException('Cancelled', 'AbortError');
   function config() {
-    if (!manifest) manifest = get(url).catch(error => {manifest = null; throw error;});
-    return manifest;
+    return manifest ??= source.index().catch(error => {manifest = null; throw error;});
   }
   function runtime() {
-    return player ??= Promise.all([
-      import('/instruments/player/perform.mjs'), import('/instruments/player/motion.mjs')
-    ]).then(([voice,motion]) => ({...voice,...motion})).catch(error => {
-      player = null;
-      throw error;
-    });
+    return player ??= source.runtime().catch(error => {player = null; throw error;});
   }
-
 
   async function load(slug, signal) {
     const index = await config();
     const row = index.instruments.find(r => r.slug === slug);
     if (!row) throw Error('This model is unavailable in the current release.');
-    const endpoint = url+'?slug='+encodeURIComponent(slug);
-    const response = await fetch(endpoint, {signal,redirect:'error'});
-    if (!response.ok) throw Error('Unable to open the instrument program.');
-    const bytes = await response.arrayBuffer();
+    const bytes = await source.program(row,signal);
+    if (signal.aborted) throw stopError();
     if (bytes.byteLength !== row.bytes) throw Error('Incomplete instrument program.');
     if (crypto.subtle) {
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
@@ -40,11 +30,11 @@ const Physical = (() => {
         net.ports.length !== row.ports || net.systems.length !== row.elements) {
       throw Error('Model and assembly do not match.');
     }
-    return {row, endpoint, net, program, index};
+    return {row, bytes, net, program, index};
   }
 
   function startSolver() {
-    return new Worker('/physical-worker.mjs',{type:'module'});
+    return source.worker();
   }
 
   function solve(program, port, settings, signal, file = false, early = null) {
@@ -87,6 +77,9 @@ const Physical = (() => {
     take?.request.abort();
     take = null;
     session?.save?.abort();
+    session?.offline?.abort();
+    if (session) session.offline = null;
+    ui.pOffline.textContent = 'Save offline lab';
     if (session) session.save = null;
     ui.pWav.textContent = 'Save 24-bit WAV';
     report();
@@ -94,6 +87,7 @@ const Physical = (() => {
   function close() {
     cancelTake();
     session?.prime?.terminate();
+    session?.links?.release?.();
     session?.load.abort();
     session = null;
     ui.physical.hidden = true;
@@ -179,6 +173,36 @@ const Physical = (() => {
       source:ui.pCredits.href};
   }
 
+  async function saveOffline() {
+    if (session.offline) {
+      session.offline.abort();
+      session.offline = null;
+      ui.pOffline.textContent = 'Save offline lab';
+      return;
+    }
+    if (!take || !source.player) return;
+    stopPreview();
+    halt();
+    report();
+    const job = session.offline = new AbortController();
+    const {row,port,cents} = session;
+    const point = {port,cents,node:ui.pNode.value,element:take.voice.ids[ui.pElement.selectedIndex],
+      frame:ui.pFrame.valueAsNumber,effort:ui.pForce.valueAsNumber,
+      calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value)};
+    ui.pOffline.textContent = 'Cancel download';
+    try {
+      const file = await source.player(row,point,job.signal);
+      if (!job.signal.aborted) download(row.slug+'.offline.html',file);
+    } catch (error) {
+      if (!job.signal.aborted) report(error);
+    } finally {
+      if (session?.offline === job) {
+        session.offline = null;
+        ui.pOffline.textContent = 'Save offline lab';
+      }
+    }
+  }
+
   async function save() {
     if (session.save) {
       session.save.abort();
@@ -225,15 +249,16 @@ const Physical = (() => {
     session.follow(preserve === true);
   }
 
-  function choosePort(reset) {
+  function choosePort(reset,saved) {
     const {net} = session;
     const position = Number(ui.pPort.value);
     session.port = position;
     if (reset) {
-      ui.pTune.value = 0;
-      ui.pForce.value = 68;
-      ui.pFit.value = session.row.observations ? 100 : 0;
-      ui.pFrame.value = 2400;
+      ui.pTune.value = saved?.cents ?? 0;
+      ui.pForce.value = saved?.effort ?? 68;
+      ui.pFit.value = session.row.observations ? (saved?.calibration ?? 100) : 0;
+      ui.pFrame.value = saved?.frame ?? 2400;
+      if (saved && [48000,96000,192000].includes(saved.rate)) ui.pRate.value = saved.rate;
     }
     const model = net.systems[net.ports[position].sources[0]];
     session.base = model.hz;
@@ -245,10 +270,11 @@ const Physical = (() => {
     const target = '?instrument='+session.row.slug+'&port='+position;
     ui.pPerform.href = 'https://nuit.one/practice/synesthesia'+target;
     ui.pInspect.href = 'https://app.yantra4d.com/projects'+target;
-    update('port');
+    if (ui.pOnline) ui.pOnline.href = 'https://vibes-lab.madfam.io/?port='+position+'#'+session.row.slug;
+    update('port',saved);
   }
 
-  function update(mode) {
+  function update(mode,saved) {
     stopPreview();
     const index = ui.pElement.selectedIndex;
     cancelTake();
@@ -257,11 +283,11 @@ const Physical = (() => {
     if (exact && !ui.pHz.validity.valid) {
       session.follow(true);
       report(Error('Choose a frequency between '+ui.pLo.textContent+' and '+ui.pHi.textContent+'.'));
-      for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement]) el.disabled = true;
+      for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline]) el.disabled = true;
       return;
     }
-    for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement]) el.disabled = false;
-    const cents = exact ? 1200*Math.log2(ui.pHz.valueAsNumber/base)
+    for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline]) el.disabled = false;
+    const cents = Number.isFinite(saved?.cents) ? saved.cents : exact ? 1200*Math.log2(ui.pHz.valueAsNumber/base)
       : (mode === 'control' ? session.cents : ui.pTune.valueAsNumber);
     session.cents = Math.max(-1200,Math.min(1200,cents));
     if (exact) ui.pTune.value = session.cents;
@@ -280,6 +306,7 @@ const Physical = (() => {
     ui.pElement.replaceChildren(...voice.ids.map(i => new Option(
       net.systems[i].node.replaceAll('_',' ')+' · '+net.systems[i].colour+' · #'+(i+1),i)));
     if (mode !== 'port' && index >= 0 && index < voice.ids.length) ui.pElement.selectedIndex = index;
+    if (voice.ids.includes(saved?.element)) ui.pElement.value = saved.element;
     chooseElement(mode !== 'port');
     if (mode === 'port') render(take).catch(() => {});
     else timer = setTimeout(() => {if (take) render(take).catch(() => {});},125);
@@ -297,17 +324,9 @@ const Physical = (() => {
     }
     compact.addEventListener('change',layout);
     layout();
-    ui.pModel.onchange = () => {
-      const path = new URL(location.href);
-      path.searchParams.delete('port');
-      path.searchParams.delete('node');
-      history.replaceState(null,'',path);
-      location.hash = ui.pModel.value;
-    };
+    ui.pModel.onchange = () => PhysicalSelection.open(ui.pModel.value);
     ui.pPort.onchange = () => {
-      const path = new URL(location.href);
-      path.searchParams.set('port',ui.pPort.value);
-      history.replaceState(null,'',path);
+      PhysicalSelection.update({port:ui.pPort.value});
       choosePort(false);
     };
     ui.pHz.oninput = () => update('direct');
@@ -327,6 +346,8 @@ const Physical = (() => {
       download(session.row.slug+'.response.json',result);
     };
     ui.pWav.onclick = save;
+    ui.pOffline.hidden = !source.player;
+    ui.pOffline.onclick = saveOffline;
     ui.pValues.ontoggle = () => {
       if (ui.pValues.open && take) PhysicalNodes.measurements(take,ui.pElement.selectedIndex);
     };
@@ -337,7 +358,7 @@ const Physical = (() => {
     window.addEventListener('pagehide',halt);
   }
 
-  async function open(compact) {
+  async function open(compact,saved) {
     const loadRequest = new AbortController(), signal = loadRequest.signal;
     const prime = startSolver();
     session = {load:loadRequest,prime};
@@ -345,26 +366,33 @@ const Physical = (() => {
       if (session?.prime === prime) session.prime = null;
       prime.terminate();
     };
-    const [model,links,api] = await Promise.all([
+    const [model,wiring,api] = await Promise.all([
       load(compact.slug,signal),
-      get(url+'?slug='+encodeURIComponent(compact.slug)+'&view=nodes',signal),
+      source.nodes(compact.slug,signal),
       runtime()
     ]);
     if (signal.aborted) return;
-    const {row,net,index,endpoint} = model;
+    const {row,net,index,bytes} = model;
+    const links = await source.files(row,bytes,signal);
+    if (signal.aborted) {
+      links.release?.();
+      return;
+    }
+    session.links = links;
     const root = index.upstream+'/tree/'+index.revision;
-    const follow = PhysicalNodes.setup(net,links,() => take?.voice.ids[ui.pElement.selectedIndex] ?? net.ports[row.start].sources[0],() => take?.voice);
+    const follow = PhysicalNodes.setup(net,wiring,() => take?.voice.ids[ui.pElement.selectedIndex] ?? net.ports[row.start].sources[0],() => take?.voice);
     Object.assign(session,{...model,compact,api,follow});
-    const position = new URLSearchParams(location.search).get('port') ?? '';
+    const position = PhysicalSelection.read().get('port') ?? '';
     ui.pModel.replaceChildren(...index.instruments.map(i => new Option(i.name.en,i.slug)));
     ui.pModel.value = row.slug;
+    ui.pModel.disabled = index.instruments.length === 1;
     ui.pPort.replaceChildren(...net.ports.map((p,i) => new Option(p.label.en,i)));
     ui.pPort.value = /^\d+$/.test(position) && net.ports[Number(position)] ? Number(position) : row.start;
     ui.pCredits.href = ui.sourceLink.href = root+'/'+row.slug+'/docs';
     ui.pAssembly.href = 'https://github.com/madfam-org/solid-hyperobjects/tree/'+row.assembly+'/assemblies/'+row.slug;
-    ui.pGraph.href = endpoint+'&view=graph';
+    ui.pGraph.href = links.graph;
     ui.pGraph.download = row.slug+'.sound.graph.json';
-    ui.pProgram.href = endpoint;
+    ui.pProgram.href = links.program;
     ui.pProgram.download = row.slug+'.program.json';
     ui.pFitControl.hidden = !row.observations;
     ui.tagline.textContent = row.ports+(row.ports === 1 ? ' position' : ' positions')+' · '+
@@ -372,7 +400,7 @@ const Physical = (() => {
     PhysicalNodes.evidence(row,root);
     status();
     ui.physical.hidden = false;
-    choosePort(true);
+    choosePort(true,saved);
   }
   return {bind,open,close,previewSound,playing,rate:hzRate};
-})();
+}

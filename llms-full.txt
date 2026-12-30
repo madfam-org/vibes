@@ -20,6 +20,9 @@ program bytes drive Nuit One. Use the instrument slug and zero-based
 port for deep links. [Yantra4D](https://app.yantra4d.com/projects)
 provides the corresponding dimensions and source pack. Keep the original
 guitar bank and independent recording studies available as separate exports.
+`portable.py` packages the full physical player. The collection download
+streams compressed graphs, programs and wiring. Only the current model is
+unpacked by the browser. No recording or external module is needed.
 
 ## Canonical instruction order
 

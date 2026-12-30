@@ -15,6 +15,7 @@
   <script defer src="/native.js"></script>
   <script defer src="/frames.js"></script>
   <script defer src="/graph-files.js"></script>
+  <script defer src="/lab-core.js"></script>
   <script defer src="/listen.js"></script>
   <script defer src="/physical-plots.js"></script>
   <script defer src="/physical-nodes.js"></script>
@@ -71,6 +72,7 @@
       <div class="total">
         <h2 id="resultCount" aria-live="polite"></h2>
         <button id="clear" type="button" hidden>Clear filters</button>
+        <a id="pCollection" href="/api/v1/instruments?view=collection" download hidden></a>
       </div>
       <p id="empty" hidden>Try another name, tag or sound family.</p>
       <ul id="results" aria-label="Sound studies"></ul>
@@ -223,6 +225,7 @@
         </details>
       </section>
     </div>
+    <!-- Instrument study -->
     <div id="physical" hidden>
       <aside aria-label="Model controls">
         <label>Physical model<select id="pModel"></select></label>
@@ -247,6 +250,7 @@
         <p id="pError" role="status" hidden></p>
         <details id="pFiles">
           <summary>Save this study</summary>
+          <button type="button" id="pOffline" hidden>Save offline lab</button>
           <a id="pGraph" download>Node graph</a>
           <a id="pProgram" download>Compiled program</a>
           <button id="pResponse" type="button">Save response</button>
@@ -313,6 +317,7 @@
         </details>
       </section>
     </div>
+    <!-- End instrument study -->
     <noscript>Enable JavaScript to browse sounds or <a href="/api/v1/complexes?view=index">read the catalogue as JSON</a>.</noscript>
   </main>
   <footer class="wrap">
