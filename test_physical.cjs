@@ -58,14 +58,20 @@ test('the first pressure trace and the finished stereo response share the same s
   // Resolve the two absolute same-origin imports against the pinned public player.
   const worker = readFileSync(join(__dirname,'web/physical-worker.mjs'),'utf8')
     .replaceAll('/instruments/player/',root);
-  globalThis.self = {postMessage: msg => messages.push(msg)};
+  // Moving the output buffers must leave the worker usable for another position.
+  globalThis.self = {postMessage: (msg,transfer=[]) => messages.push(structuredClone(msg,{transfer}))};
   try {
     await import('data:text/javascript;base64,'+Buffer.from(worker).toString('base64'));
+    self.onmessage({data:{program,port,settings,early:true}});
+    self.onmessage({data:{program,port:0,settings:{...settings,velocity:0.37},early:true}});
     self.onmessage({data:{program,port,settings,early:true}});
   } finally {
     delete globalThis.self;
   }
-  assert.equal(messages.length,2);
+  assert.equal(messages.length,6);
+  assert.deepEqual(messages.slice(4),messages.slice(0,2));
+  const other = new Renderer(prepare(program,0,{...settings,velocity:0.37}));
+  assert.deepEqual(messages[3].channels,other.read(other.remaining));
   const [{prefix},{channels,peak}] = messages;
   const voice = prepare(program,port,settings);
   const exact = new Renderer(voice);
@@ -171,8 +177,8 @@ if (process.env.VIBES_TEST_RELEASE) {
     assert.equal(revised.reduce((n,row) => n+row.evidence.omission.update.worse,0),32);
     assert.equal(instruments.filter(row => row.development).length,4);
     const contacts = instruments.flatMap(row => Object.values(row.evidence?.positions ?? {}));
-    assert.equal(contacts.length,729);
-    for (const [key,count] of Object.entries({omitted:2193,reserved:547,exploratory:72,strikes:121,longer:112})) {
+    assert.equal(contacts.length,767);
+    for (const [key,count] of Object.entries({omitted:2193,reserved:547,exploratory:110,strikes:121,longer:112})) {
       assert.equal(contacts.reduce((total,entry) => total+(entry[key]?.count ?? 0),0),count);
     }
     assert.equal(instruments.reduce((n,row) => n+(row.validation?.pairs || 0),0),547);
@@ -202,6 +208,50 @@ if (process.env.VIBES_TEST_RELEASE) {
           }
           assert.ok(!output[0].equals(output[1]));
         }
+      }
+      if (row.comparison) {
+        const refs = Object.values(row.evidence.references).flat();
+        assert.equal(refs.length,row.comparison.comparisons);
+        assert.ok(refs.every(ref => ref.page.startsWith('https://') && ref.licence === 'CC0-1.0'));
+        assert.equal(row.comparison.window_ms,row.slug === 'mandolin' ? 210 : 740);
+      }
+      if (row.slug === 'reed-organ') {
+        assert.equal(net.ports.length,49);
+        for (const [i,port] of net.ports.entries()) {
+          const main = prepare(program,i,{...settings,register:false});
+          const both = prepare(program,i,settings);
+          assert.equal(main.f0,both.f0);
+          assert.deepEqual(main.ids,[port.sources[0]]);
+          assert.deepEqual(both.ids,port.sources);
+          assert.equal(both.ids.length,2);
+        }
+        const {wav} = await import(root+'audio.mjs');
+        const takes = [];
+        for (const register of [false,true]) {
+          const control = {...settings,register,airRiseMs:300,seconds:0.5,rate:96000};
+          const rendered = portable(program,12,control,true);
+          const engine = new Renderer(prepare(program,12,control));
+          const expected = wav(engine.read(engine.remaining),control.rate);
+          assert.deepEqual(Buffer.from(rendered.pcm),Buffer.from(expected));
+          takes.push(Buffer.from(rendered.pcm));
+        }
+        assert.ok(!takes[0].equals(takes[1]));
+      }
+      if (row.slug === 'synthesizer') {
+        const {wav} = await import(root+'audio.mjs');
+        const fingerprints = new Set();
+        for (const oscillatorMix of [0,0.37,0.5,1]) {
+          const control = {...settings,oscillatorMix,rate:96000,seconds:0.5};
+          const rendered = portable(program,24,control,true);
+          const engine = new Renderer(prepare(program,24,control));
+          const expected = wav(engine.read(engine.remaining),control.rate);
+          assert.deepEqual(Buffer.from(rendered.pcm),Buffer.from(expected));
+          fingerprints.add(createHash('sha256').update(expected).digest('hex'));
+        }
+        assert.equal(fingerprints.size,4);
+        const c5 = row.evidence.references[24][0];
+        assert.equal(c5.paths.saw.overlap,0.985434);
+        assert.equal(c5.paths.pulse.model_t90_ms,7.5);
       }
       const original = read('graph');
       assert.equal(createHash('sha256').update(original).digest('hex'),row.source);
@@ -247,7 +297,7 @@ if (process.env.VIBES_TEST_RELEASE) {
     }
     assert.equal(positions,3575);
     assert.equal(winds,19);
-    assert.equal(notes,72);
+    assert.equal(notes,110);
   });
 }
 

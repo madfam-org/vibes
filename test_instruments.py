@@ -61,7 +61,8 @@ class ProgramsTest(unittest.TestCase):
 
     def test_exploratory_comparisons_are_separate_and_pinned(self):
         reports, hashes = instruments.comparisons()
-        self.assertEqual(set(reports), {"oud", "celesta", "pan-flute", "reed-organ"})
+        self.assertEqual(set(reports), {"oud", "celesta", "pan-flute", "reed-organ",
+                                        "mandolin", "baglama", "synthesizer"})
         for slug, report in reports.items():
             path = ROOT / "projects" / slug
             study = read_complex(path / "project.json")
@@ -74,8 +75,70 @@ class ProgramsTest(unittest.TestCase):
             self.assertEqual(row["comparison"], report)
             self.assertNotIn("comparison", instruments.descriptor(study, program, raw, graph + b"\n"))
             self.assertNotIn("comparison", instruments.descriptor(study, program, raw + b"\n", graph))
+        self.assertEqual(reports["mandolin"]["window_ms"], 210)
+        self.assertEqual((reports["mandolin"]["sources"], reports["mandolin"]["comparisons"]), (1, 8))
+        self.assertEqual(reports["baglama"]["pitch_review"], 5)
+        self.assertEqual(reports["synthesizer"]["clipped"], 2)
         self.assertEqual(reports["pan-flute"]["alternate"]["rise_ms"], 400)
         self.assertEqual(reports["reed-organ"]["alternate"]["rise_ms"], 1400)
+
+    def test_exact_recording_credits_and_variants(self):
+        reports, _ = instruments.position_evidence()
+        records = [r for group in reports.values() for port, refs in group.get("references", {}).items()
+                   for r in refs]
+        self.assertEqual(len(records), 110)
+        self.assertEqual(len({r["sha256"] for r in records}), 103)
+        self.assertEqual(len({(r["sha256"], r.get("segment")) for r in records}), 110)
+        for r in records:
+            self.assertEqual(r["rise_window_ms"], 320 if r.get("segment") else 1400)
+            for field in ("model_t90_ms", "source_t90_ms"):
+                self.assertTrue(0 <= r[field] <= r["rise_window_ms"])
+        self.assertTrue(all(r["licence"] == "CC0-1.0" and r["page"].startswith("https://") for r in records))
+        self.assertEqual(sum(bool(r["review"]) for r in records), 17)
+        for report in reports.values():
+            for port, refs in report.get("references", {}).items():
+                self.assertEqual(report["positions"][port]["exploratory"]["count"], len(refs))
+        for takes in reports["celesta"]["references"].values():
+            self.assertEqual({r["effort"] for r in takes}, {32, 84})
+        source = [rows[0] for rows in reports["mandolin"]["references"].values()]
+        self.assertEqual({r["segment"] for r in source}, set(range(1, 9)))
+        self.assertEqual(len({r["sha256"] for r in source}), 1)
+        for r in source:
+            self.assertEqual(r["stop_frame"] - r["start_frame"], r["rate"] * 2 // 5)
+        synth = reports["synthesizer"]
+        note = synth["references"]["24"][0]
+        self.assertEqual(note["id"], "freesound:299885")
+        self.assertEqual(note["paths"]["saw"]["overlap"], 0.985434)
+        self.assertEqual(note["paths"]["pulse"]["model_t90_ms"], 7.5)
+        self.assertEqual(instruments.contact_totals(synth, "exploratory"), 4)
+
+    def test_recording_preserves_the_two_measurement_windows(self):
+        name, data, credits = next(x for x in instruments.comparison_studies() if x[0] == "notes")
+        path = instruments.DOCS / "bench" / name / "measurements.csv"
+        rows = instruments.checked_rows(path, data["measurements_sha256"])
+        row = next(r for r in rows if r["instrument"] == "synthesizer" and r["status"] == "compared")
+        credit = credits[row["id"]]
+        study = data["summary"]["synthesizer"]
+        # The 90% crossing can be later than the 740 ms spectral comparison.
+        result = instruments.recording(dict(row, model_t90_ms="765"), credit, study)
+        self.assertEqual(result["model_t90_ms"], 765)
+        self.assertEqual(result["rise_window_ms"], 1400)
+        for key, value in (("effort", "0"), ("source_t90_ms", "nan"), ("model_t90_ms", "1401"),
+                           ("saw_model_t90_ms", "1401"), ("pulse_overlap", "1.01"),
+                           ("rise_window_ms", "0"), ("window_ms", "210"), ("id", "unknown")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                instruments.recording({**row, key: value}, credit, study)
+
+    def test_credits_must_match_the_study(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "bench" / "notes"
+            home.mkdir(parents=True)
+            source = instruments.DOCS / "bench" / "notes"
+            (home / "snapshot.json").write_bytes((source / "snapshot.json").read_bytes())
+            (home / "sources.jsonl").write_bytes((source / "sources.jsonl").read_bytes() + b" ")
+            with patch.object(instruments, "DOCS", Path(tmp)):
+                with self.assertRaisesRegex(ValueError, "Changed recording credits"):
+                    list(instruments.comparison_studies())
 
     def test_bar_replay_and_pitch_omissions_have_separate_denominators(self):
         summary, models = instruments.pitch_omissions()
@@ -104,8 +167,8 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual(set(signatures), set(reports))
         ranked = [row for slug, row in reports.items() if slug in instruments.rankings()]
         for selection, models, contacts, expected in [
-            (reports.values(), 48, 729, [2193, 547, 72, 121, 112]),
-            (ranked, 38, 576, [1935, 478, 42, 24, 24]),
+            (reports.values(), 51, 767, [2193, 547, 110, 121, 112]),
+            (ranked, 41, 614, [1935, 478, 80, 24, 24]),
         ]:
             self.assertEqual(len(selection), models)
             self.assertEqual(sum(len(r["positions"]) for r in selection), contacts)
