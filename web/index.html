@@ -376,8 +376,22 @@
         </details>
         <details id="pEvidence">
           <summary>Calibration and evidence</summary>
+          <div id="pWhere" hidden>
+            <label for="pCompared" id="pCoverage"></label>
+            <div id="pBrowse">
+              <select id="pCompared"></select>
+              <div id="pStep" role="group" aria-label="Compared positions">
+                <button type="button" id="pBackTest">Previous</button>
+                <button type="button" id="pNextTest">Next</button>
+              </div>
+            </div>
+            <p id="pHere" role="status"></p>
+            <div id="pContactScores"></div>
+            <h3>Across the instrument</h3>
+          </div>
           <p id="pFitNote"></p>
           <div id="pScores"></div>
+          <div id="pResearch"></div>
           <a id="pCredits">Source notes and licences</a>
         </details>
       </section>
