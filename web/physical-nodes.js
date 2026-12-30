@@ -17,7 +17,7 @@ const PhysicalSelection = (() => {
     if (path.href !== location.href) history.replaceState(null,'',path);
   }
   function open(next) {
-    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null});
+    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,mix:null,register:null});
     location.hash = next;
   }
   return {slug, read, update, open};
@@ -153,9 +153,18 @@ const PhysicalNodes = (() => {
 
   function comparison(study, root) {
     const {median,alternate,comparisons,positions,pitch_review:review} = study;
-    const notes = comparisons+' recordings at '+positions+' positions. ';
+    const notes = study.sources === 1 && comparisons > 1
+      ? comparisons+' attacks from one recording at '+positions+' positions. '
+      : comparisons+' recordings at '+positions+' positions. ';
+    const excluded = [
+      study.unmatched ? study.unmatched+' without a matching position' : '',
+      study.clipped ? study.clipped+' with clipping' : '',
+    ].filter(Boolean);
     ui.pScores.append(element('p','',notes+
+      'Level and spectrum use the first '+study.window_ms+' ms after onset. '+
+      (study.lossy ? 'The references are MP3 previews. ' : '')+
       (review ? review+' need a pitch check. ' : '')+
+      (excluded.length ? 'We excluded '+excluded.join(' and ')+'. ' : '')+
       'These examples sit outside the held-out benchmark.'));
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
@@ -172,13 +181,18 @@ const PhysicalNodes = (() => {
       for (const m of alternate ? [median,alternate.median] : [median]) {
         const cell = tr.insertCell();
         cell.className = 'measure';
-        cell.textContent = m[key].toFixed(unit === ' ms' ? 1 : unit ? 2 : 3)+unit;
+        cell.textContent = formatScore(m[key],unit);
+        if (study.paths?.saw) {
+          cell.dataset.score = key;
+          cell.dataset.unit = unit;
+        }
       }
     }
     ui.pScores.append(table,element('p','',
       'The recordings took a median of '+median.source_t90_ms+' ms to reach 90% of peak level. '+
       (alternate ? 'We used these takes to choose the slower rise. ' : '')+
       'Lower errors and higher overlap indicate a closer match. These results use fixed settings.'));
+    if (study.paths?.saw) ui.pScores.append(element('p','p-balance-note',''));
     let example;
     if (alternate) {
       example = element('button','','');
@@ -186,7 +200,7 @@ const PhysicalNodes = (() => {
       ui.pScores.append(example);
     }
     const link = element('a','','Compare the sources');
-    link.href = root+'/docs/instruments/bench/observations';
+    link.href = root+'/docs/instruments/bench/'+(study.study ?? 'observations');
     ui.pScores.append(link);
     return example;
   }
@@ -287,7 +301,50 @@ const PhysicalNodes = (() => {
     ui.pCompared.append(placeholder,...keys.map(i => new Option(net.ports[i].label.en,i)));
   }
 
+  function balance(study) {
+    if (!study?.paths?.saw) return null;
+    const key = ui.pMix.value === '0' ? 'saw' : ui.pMix.value === '100' ? 'pulse' : '';
+    const label = key === 'saw' ? 'Saw' : key === 'pulse' ? 'Pulse' : 'Equal mix';
+    // An untested balance has no measured error. Keep an explicit, fixed comparator.
+    const custom = !key && ui.pMix.value !== '50';
+    const values = study.paths[key] ?? study.median;
+    ui.pScores.querySelector('thead th:last-child').textContent = label;
+    for (const cell of ui.pScores.querySelectorAll('[data-score]')) {
+      cell.textContent = formatScore(values[cell.dataset.score],cell.dataset.unit);
+    }
+    ui.pScores.querySelector('.p-balance-note').textContent = custom
+      ? 'This mix has no comparison. The table shows the tested 50% pulse setting.'
+      : 'The reference is a saw patch. Choose Saw, Both or Pulse to compare the same four recordings.';
+    return {key,label,custom};
+  }
+
+  function reference(credit, mix) {
+    const line = element('p','p-reference','');
+    const editor = credit.editor ? ' · edited by '+credit.editor : '';
+    const title = credit.creator === 'modularsamples' ? 'Richard Taylor (Modular Samples)' : credit.creator;
+    const cut = credit.segment ? ' · Attack '+credit.segment : '';
+    const source = element('a','',title+editor+cut+' · CC0');
+    source.href = credit.page;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    source.title = credit.label;
+    source.setAttribute('aria-label',source.textContent+' · '+credit.label+' (opens in a new tab)');
+    const format = credit.encoding === 'MPEG_LAYER_III' ? 'MP3 preview' : credit.encoding.replace('PCM_','PCM ')+'-bit';
+    const rise = credit.paths?.[mix?.key]?.model_t90_ms ?? credit.model_t90_ms;
+    const timing = 'Time to 90% · Recording '+credit.source_t90_ms+' ms · Model '+rise+' ms';
+    const window = 'Peak measured over '+credit.rise_window_ms+' ms in 5 ms steps.';
+    line.append(source,element('span','',format+' · '+credit.effort+'% effort'+
+      (credit.review ? ' · Check pitch' : '')),element('span','',timing),element('span','',window));
+    return line;
+  }
+
+  function formatScore(value,unit) {
+    return value.toFixed(unit === ' ms' ? 1 : unit ? 2 : 3)+unit;
+  }
+
   function positionEvidence(row, net, port) {
+    const mix = balance(row.comparison);
+    const credits = row.evidence?.references?.[port] ?? [];
     const paths = row.evidence?.signals;
     const totals = row.evidence?.positions?.[port];
     const scores = paths ? paths[ui.pPath.value]?.positions[port] : totals;
@@ -298,14 +355,21 @@ const PhysicalNodes = (() => {
       ui.pHere.textContent = 'No recording was compared at '+label+'.';
       return;
     }
-    ui.pHere.textContent = label+' · Median results at the original test settings. These stay fixed as you play.';
+    ui.pHere.textContent = label+' · '+(mix?.custom ? 'Showing the tested equal mix. ' : '')+
+      'Median results at the original test settings.'+
+      (row.slug === 'reed-organ' ? ' These comparisons use both reed registers.' : '');
     const leftOut = row.evidence.omission?.pitched ? 'Pitch left out' : 'Take group left out';
     const studies = [['reserved','Reserved'],['omitted',leftOut],['exploratory','Exploratory'],
       ['strikes','First 210 ms'],['longer','First 740 ms']];
     for (const [key,source] of studies) {
-      const record = scores[key];
-      if (!record) continue;
-      const heading = element('strong','',source+' · '+record.count+' recording'+(record.count === 1 ? '' : 's'));
+      const result = scores[key];
+      if (!result) continue;
+      const trial = key === 'exploratory';
+      const record = (trial && credits[0]?.paths?.[mix?.key]) || result;
+      const n = result.count;
+      const context = trial ? (mix ? ' · '+mix.label : '')+' · '+row.comparison.window_ms+' ms' : '';
+      const kind = trial && credits[0]?.segment ? 'attack' : 'recording';
+      const heading = element('strong','',source+context+' · '+n+' '+kind+(n === 1 ? '' : 's'));
       const list = document.createElement('dl');
       list.setAttribute('aria-label',heading.textContent);
       for (const [name,field] of [['Spectral error','bands_db'],['Level error','level_db'],['Overlap','overlap']]) {
@@ -315,6 +379,9 @@ const PhysicalNodes = (() => {
         list.append(pair);
       }
       ui.pContactScores.append(heading,list);
+      if (trial) {
+        for (const credit of credits) ui.pContactScores.append(reference(credit,mix));
+      }
     }
     if (scores.strikes && scores.longer) {
       ui.pContactScores.append(element('p','','The longer test reuses strikes from the shorter test. Only recordings long enough for each window are included.'));

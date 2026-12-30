@@ -71,6 +71,25 @@ guitar path at that position. Instrument totals include both paths.
 Changing effort leaves the published tests at their original settings.
 The saved lab, response and stereo WAV use your current controls.
 
+## Isolate a reed register or oscillator
+
+Open the [reed organ](https://vibes-lab.madfam.io/?port=12&effort=68&register=main#reed-organ).
+In **Reed register**, switch from **Main only** to **Main and low**. The
+same key now also drives a reed an octave below the main reed. The selected
+frequency stays fixed. The strongest spectral peak can move down an octave.
+The published comparison for this instrument uses both registers.
+
+On the [synthesizer](https://vibes-lab.madfam.io/?port=24&effort=68&mix=0#synthesizer),
+start with **Saw**. Listen again with **Pulse**, then **Both**. The slider
+sets the pulse share from 0 to 100 percent. **Both** restores equal shares.
+Results for the two endpoints and equal mix are available under
+**Calibration and evidence**. Other settings use the equal mix as a marked
+reference. The lab does not interpolate measurements.
+
+**Play in Nuit One** carries the position, effort and oscillator mix or
+reed register into practice. **View in Yantra4D** follows the geometry
+of the selected position.
+
 ## Compare your own take
 
 Pick the playing position **before** listening. For a guitar comparison,
@@ -199,6 +218,18 @@ The pan flute and reed organ examples informed the choice of rise times.
 Level errors fell on those recordings while some spectral measures worsened.
 No new fitting or independent accuracy claim follows from this exercise.
 
+The [note study](https://github.com/madfam-org/sound-hyperobjects/tree/816d12ee3a386fe73da7c501c1a325f87c3e358a/docs/instruments/bench/notes)
+adds 38 comparisons across the bağlama, mandolin and synthesizer. The
+mandolin examples come from eight short attacks in one file and use a
+210 ms window for level and spectrum. The other two instruments use
+740 ms. Rise time uses a separate peak search over 320 ms for the mandolin
+and 1,400 ms for the other instruments. Each source lists its rise window
+in `rise_window_ms`. The synthesizer
+references use a saw patch. The three oscillator settings reuse those
+same four recordings. The study lists nine unmatched attempts and two
+clipped inputs. Each matched position links to the source, credits and
+licence. These exploratory results stay separate from the held-out set.
+
 To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench)
 using the exact zero-based port. Save takes locally, outside the checkout.
 Vibes requires no microphone for simulated playback.
@@ -256,9 +287,9 @@ that position. The measurements came from fixed test gestures. Changing
 the controls cannot change a published result. Use the private take tool
 for a comparison with a new recording.
 
-Of the 3,575 available positions, 729 have at least one comparison.
-The corresponding numbers for the top 50 are 576 of 2,716 positions
-on 38 designs. A position without a matched comparison has no score.
+Of the 3,575 available positions, 767 have at least one comparison across
+51 designs. For the top 50, that covers 614 of 2,716 positions
+on 41 designs. A position without a matched comparison has no score.
 All designs remain unmeasured against their own physical specimens.
 
 ## Reuse a study
@@ -267,7 +298,8 @@ Open **Save this study** to choose what to keep.
 
 - **Save offline lab** makes an HTML file with the model, its graph and all
   playing positions. It opens at the same drive frequency, effort, calibration,
-  air rise, time sample, signal view, element, node and export rate.
+  air rise, reed register, oscillator mix, time sample, signal view, element,
+  node and export rate.
   Open the file in a current browser with JavaScript and gzip decompression
   enabled. Use **Play model** to listen. No recording or local server is needed.
 
@@ -278,10 +310,18 @@ Open **Save this study** to choose what to keep.
 - **Save response** captures one drive, effort, contact, calibration, time
   index and partial list. It names the source, program, player and assembly.
   Air-driven gestures include any nonzero rise in `settings.airRiseMs`.
+  On the reed organ, `settings.register` is false for main reeds alone.
+  For the synthesizer, `settings.oscillatorMix` is the pulse fraction from
+  0 to 1. A zero value preserves the saw-only setting.
 - **Save 24-bit WAV** renders anew at 48, 96 or 192 kHz. It stores the
   settings, programme identity and source link in the WAV info chunk.
   A higher output rate changes sampling density. The physical model and
   its audible bandwidth still determine which frequencies are present.
+  The [export-rate study](https://github.com/madfam-org/sound-hyperobjects/tree/816d12ee3a386fe73da7c501c1a325f87c3e358a/docs/instruments/bench/rates)
+  compares the same gesture at all three rates on 207 selected positions.
+  The player gives the noise process a fixed 48 kHz time base so that
+  changing the export rate preserves the excitation. The higher-rate
+  oscillators still run at the requested rate.
 
 The existing two guitar pluck studies keep their `instrument.sound.v1` bank
 and tuning range. A performance program is a separate data type. Recording

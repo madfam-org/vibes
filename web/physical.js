@@ -37,8 +37,16 @@ function createPhysicalLab(source) {
     return {row, bytes, net, program, index};
   }
 
-  function startSolver() {
-    return source.worker();
+  // Retain at most one idle worker per open model. Each message still
+  // constructs a fresh renderer, including its seeded excitation and filters.
+  function idleSolver(owner,worker) {
+    owner.prime = worker;
+    worker.onmessage = null;
+    worker.onerror = event => {
+      event.preventDefault();
+      if (owner.prime === worker) owner.prime = null;
+      worker.terminate();
+    };
   }
 
   function solve(program, port, settings, signal, file = false, early = null) {
@@ -46,23 +54,37 @@ function createPhysicalLab(source) {
       if (signal.aborted) throw stopError();
       // On entry the worker starts loading its modules in parallel with
       // the graph. A download or a gallery preview owns a separate worker.
-      const primed = early && session?.program === program && session.prime;
-      const worker = primed || startSolver();
-      if (primed) session.prime = null;
+      const owner = early && session?.program === program ? session : null;
+      const worker = owner?.prime ?? source.worker();
+      if (owner) owner.prime = null;
+      let settled = false;
       const done = (err,data) => {
+        if (settled) return;
+        settled = true;
         signal.removeEventListener('abort',cancel);
-        worker.terminate();
+        if (!err && owner && owner === session && !owner.prime) idleSolver(owner,worker);
+        else {
+          worker.onmessage = null;
+          worker.terminate();
+        }
         if (err) reject(err);
         else resolve(data);
       };
       const cancel = () => done(stopError());
       signal.addEventListener('abort',cancel,{once:true});
-      worker.onerror = () => done(Error('The solver could not start. Reload the lab to try again.'));
+      worker.onerror = event => {
+        event.preventDefault();
+        done(Error('The solver could not start. Reload the lab to try again.'));
+      };
       worker.onmessage = ({data}) => {
         if (data.prefix) early(data.prefix);
         else done(data.error ? Error(data.error) : null,data);
       };
-      worker.postMessage({program,port,settings,file,early:Boolean(early)});
+      try {
+        worker.postMessage({program,port,settings,file,early:Boolean(early)});
+      } catch (error) {
+        done(error);
+      }
     });
   }
 
@@ -199,6 +221,8 @@ function createPhysicalLab(source) {
       calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value),
       ...(take.settings.airRiseMs ? {airRiseMs:take.settings.airRiseMs} : {}),
       ...(take.settings.technique === 'clean' ? {signal:'clean'} : {}),
+      ...(take.settings.oscillatorMix != null ? {mix:ui.pMix.valueAsNumber} : {}),
+      ...(take.settings.register === false ? {register:'main'} : {}),
       ...(take.spectrum ? {spectrum:true,windowMs:Number(ui.pWindow.value),
         probeHz:ui.pProbe.validity.valid && ui.pProbe.value ? ui.pProbe.valueAsNumber : null} : {}),
       ...(take.showEnvelope ? {envelope:true} : {})};
@@ -288,6 +312,9 @@ function createPhysicalLab(source) {
     session.port = position;
     if (reset) {
       ui.pPath.value = !ui.pSignalControl.hidden && saved?.signal === 'clean' ? 'clean' : 'main';
+      ui.pMix.value = !ui.pMixControl.hidden && Number.isInteger(saved?.mix) &&
+        saved.mix >= 0 && saved.mix <= 100 ? saved.mix : 50;
+      ui.pRank.value = !ui.pRankControl.hidden && saved?.register === 'main' ? 'main' : 'both';
       session.envelope = saved?.envelope === true;
       session.spectrum = saved?.spectrum === true;
       ui.pWindow.value = [32,96,320].includes(saved?.windowMs) ? saved.windowMs : 96;
@@ -315,13 +342,19 @@ function createPhysicalLab(source) {
     rememberDrive();
   }
 
+  function carriesEffort() {
+    return !ui.pEffortSteps.hidden || !ui.pMixControl.hidden || !ui.pRankControl.hidden;
+  }
+
   function rememberDrive() {
-    // A saved single-model lab may start on the clean path. Keep an explicit
-    // override in its URL when the listener switches back to the pickup.
+    // A saved model may start on clean amp or main reeds alone. Preserve
+    // an explicit override when switching back to the original setting.
     PhysicalSelection.update({
       air:ui.pAir.valueAsNumber || null,
       signal:ui.pPath.value === 'clean' ? 'clean' : session.savedClean ? 'main' : null,
-      effort:ui.pEffortSteps.hidden ? null : ui.pForce.value,
+      effort:carriesEffort() ? ui.pForce.value : null,
+      mix:ui.pMixControl.hidden ? null : ui.pMix.value,
+      register:ui.pRank.value === 'main' ? 'main' : session.savedSingle ? 'both' : null,
     });
   }
 
@@ -330,7 +363,17 @@ function createPhysicalLab(source) {
     const ms = ui.pAirControl.hidden ? 0 : ui.pAir.valueAsNumber;
     const query = (ms ? '&air='+ms : '')+
       (ui.pPath.value === 'clean' ? '&signal=clean' : '')+
-      (ui.pEffortSteps.hidden ? '' : '&effort='+ui.pForce.value);
+      (carriesEffort() ? '&effort='+ui.pForce.value : '')+
+      (ui.pRank.value === 'main' ? '&register=main' : '')+
+      (ui.pMixControl.hidden ? '' : '&mix='+ui.pMix.value);
+    if (!ui.pMixControl.hidden) {
+      const mix = ui.pMix.valueAsNumber;
+      ui.pBalance.value = mix === 0 ? 'Saw only' : mix === 100 ? 'Pulse only' : mix+'% pulse';
+      ui.pMix.setAttribute('aria-valuetext',mix+'% pulse, '+(100-mix)+'% saw');
+      for (const button of ui.pMixSteps.children) {
+        button.setAttribute('aria-pressed',String(button.value === ui.pMix.value));
+      }
+    }
     ui.pSignalHelp.hidden = ui.pFit.valueAsNumber !== 0;
     if (!ui.pEffortSteps.hidden) {
       for (const button of [ui.pLight,ui.pFirm]) {
@@ -386,10 +429,13 @@ function createPhysicalLab(source) {
     const airRiseMs = syncDrive();
     const settings = {rate:hzRate,seconds,cents:session.cents,...(airRiseMs ? {airRiseMs} : {}),
       ...(!ui.pSignalControl.hidden ? {technique:ui.pPath.value} : {}),
+      ...(!ui.pMixControl.hidden ? {oscillatorMix:ui.pMix.valueAsNumber/100} : {}),
+      ...(!ui.pRankControl.hidden ? {register:ui.pRank.value !== 'main'} : {}),
       velocity:ui.pForce.valueAsNumber/100,calibration:ui.pFit.valueAsNumber/100};
     const voice = api.prepare(program,port,settings);
     ui.pTakeTarget.textContent = [session.row.name.en,net.ports[port].label.en,short(voice.f0)+' Hz',
-      ui.pForce.value+'% effort',ui.pSignalControl.hidden ? '' : ui.pPath.selectedOptions[0].text].filter(Boolean).join(' · ');
+      ui.pForce.value+'% effort',ui.pSignalControl.hidden ? '' : ui.pPath.selectedOptions[0].text,
+      ui.pMixControl.hidden ? '' : ui.pBalance.value,ui.pRankControl.hidden ? '' : ui.pRank.selectedOptions[0].text].filter(Boolean).join(' · ');
     const top = Math.max(0.000001,...voice.waves.map(w => w.peak));
     take = {settings,program,port,voice,top,api,showEnvelope:session.envelope,spectrum:session.spectrum,
       observe:api.observer(voice),request:new AbortController()};
@@ -398,7 +444,9 @@ function createPhysicalLab(source) {
     if (mode !== 'port' && index >= 0 && index < voice.ids.length) ui.pElement.selectedIndex = index;
     if (voice.ids.includes(saved?.element)) ui.pElement.value = saved.element;
     chooseElement(mode !== 'port');
-    if (mode === 'port') render(take).catch(() => {});
+    // An interrupted solve has no idle worker. Coalesce rapid position
+    // changes just like slider edits. Play always calls render directly.
+    if (mode === 'port' && session.prime) render(take).catch(() => {});
     else timer = setTimeout(() => {if (take) render(take).catch(() => {});},125);
   }
 
@@ -439,7 +487,19 @@ function createPhysicalLab(source) {
     ui.pHz.oninput = () => update('direct');
     ui.pTune.oninput = () => update('slide');
     ui.pAir.onchange = ui.pForce.onchange = rememberDrive;
-    ui.pPath.onchange = () => {
+    ui.pMix.oninput = () => {
+      PhysicalNodes.positionEvidence(session.row,session.net,session.port);
+      update('control');
+    };
+    ui.pMix.onchange = rememberDrive;
+    for (const button of ui.pMixSteps.children) {
+      button.onclick = () => {
+        ui.pMix.value = button.value;
+        ui.pMix.oninput();
+        rememberDrive();
+      };
+    }
+    ui.pRank.onchange = ui.pPath.onchange = () => {
       PhysicalNodes.positionEvidence(session.row,session.net,session.port);
       update('control');
       rememberDrive();
@@ -528,12 +588,8 @@ function createPhysicalLab(source) {
 
   async function open(compact,saved) {
     const loadRequest = new AbortController(), signal = loadRequest.signal;
-    const prime = startSolver();
-    session = {load:loadRequest,prime};
-    prime.onerror = () => {
-      if (session?.prime === prime) session.prime = null;
-      prime.terminate();
-    };
+    session = {load:loadRequest};
+    idleSolver(session,source.worker());
     const [model,wiring,api] = await Promise.all([
       load(compact.slug,signal),
       source.nodes(compact.slug,signal),
@@ -575,11 +631,21 @@ function createPhysicalLab(source) {
         button.setAttribute('aria-label',button.textContent+' effort');
         button.title = i ? 'Firmer recorded effort' : 'Lighter recorded effort';
       });
+    }
+    ui.pMixControl.hidden = row.slug !== 'synthesizer';
+    ui.pRankControl.hidden = row.slug !== 'reed-organ' ||
+      !net.systems.some(s => s.colour === 'low' && s.law === 'free-reed');
+    session.savedSingle = !ui.pRankControl.hidden && saved?.register === 'main';
+    const rank = params.get('register');
+    if (!ui.pRankControl.hidden && (rank === 'main' || rank === 'both')) saved = {...saved,register:rank};
+    if (carriesEffort()) {
       const effort = params.get('effort');
       if (/^([1-9][0-9]?|100)$/.test(effort)) saved = {...saved,effort:Number(effort)};
     }
     ui.pSignalControl.hidden = row.slug !== 'electric-guitar' || !curves.some(g => g.name === 'clean');
     session.savedClean = !ui.pSignalControl.hidden && saved?.signal === 'clean';
+    const mix = params.get('mix');
+    if (!ui.pMixControl.hidden && /^(0|[1-9][0-9]?|100)$/.test(mix)) saved = {...saved,mix:Number(mix)};
     const path = params.get('signal');
     if (!ui.pSignalControl.hidden && (path === 'main' || path === 'clean')) {
       saved = {...saved,signal:path};

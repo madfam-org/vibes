@@ -44,12 +44,16 @@
 .p-window{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;margin-top:2px}
 #physical .p-window button{min-height:44px;font-size:15px;font-variant-numeric:tabular-nums}
 #physical .p-range label{flex-wrap:wrap;gap:2px 4px}
-#pEffortSteps{display:flex;gap:6px;flex-wrap:wrap}
-#pEffortSteps button{min-width:46px;min-height:44px;padding:2px 6px;border:1px solid var(--purple);font-variant-numeric:tabular-nums}
-#pEffortSteps button:is(:hover,[aria-pressed=true]){background:var(--lilac)}
-#pEffortSteps button[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
-#physical #pPath{margin:8px 0 0;width:100%}
-#physical #pSignalHelp{font-size:0.95rem;line-height:1.4;margin:6px 0 0}
+:is(#pEffortSteps,#pMixSteps){display:flex;gap:6px;flex-wrap:wrap}
+:is(#pEffortSteps,#pMixSteps) button{min-width:46px;min-height:44px;padding:2px 6px;border:1px solid var(--purple);font-variant-numeric:tabular-nums}
+:is(#pEffortSteps,#pMixSteps) button:is(:hover,[aria-pressed=true]){background:var(--lilac)}
+:is(#pEffortSteps,#pMixSteps) button[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+#pMixSteps button{flex:1}
+#pContactScores .p-reference{margin:0 0 10px;overflow-wrap:anywhere}
+#pContactScores .p-reference a{display:inline-flex;align-items:center;min-height:44px;max-width:100%;color:var(--purple);font-weight:600}
+#pContactScores .p-reference span{display:block;font-variant-numeric:tabular-nums}
+#physical :is(#pPath,#pRank){margin:8px 0 0;width:100%}
+#physical :is(#pSignalHelp,#pRankHelp){font-size:0.95rem;line-height:1.4;margin:6px 0 0}
 @media(pointer:coarse){
   #physical input[type=range],#pHz{height:44px}
   #physical .drive>.value{padding-block:0}
@@ -140,10 +144,12 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #physical .drive>.value{grid-column:1;min-height:42px}
   #pTune,.drive>.ends{grid-column:1}
   #physical .p-range{grid-row:1/span 4;grid-column:2;margin:0}
-  #physical :is(#pSignalControl,#pAirControl,#pFitControl){grid-column:3}
+  #physical :is(#pSignalControl,#pAirControl,#pFitControl,#pMixControl,#pRankControl){grid-column:3}
+  #physical .drive:has(#pRankControl:not([hidden])),
   #physical .drive:has(:is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl:not([hidden])){
     grid-template-columns:minmax(164px,1.3fr) 0.85fr 1fr 1.1fr;column-gap:3%
   }
+  #physical #pRankControl:not([hidden]) ~ #pAirControl,
   #physical :is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl{grid-column:4}
   #physical .p-range input{margin-top:8px}
   #pReset{justify-self:start}
@@ -154,12 +160,14 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
 }
 /* Keep the frequency scale intact when a signal or air control adds a fourth column. */
 @media(min-width:671px) and (max-width:820px){
+  #physical .drive:has(#pRankControl:not([hidden])),
   #physical .drive:has(:is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl:not([hidden])){
     grid-template-columns:repeat(3,minmax(0,1fr));column-gap:4%;
     & > label{align-self:center}
     & > .value{grid-row:1;grid-column:2/-1}
     & > :is(#pTune,.ends){grid-column:1/-1}
     & > .p-range{grid-row:4;grid-column:auto;margin-top:12px}
+    & > #pAirControl{grid-column:auto}
   }
 }
 @media(max-width:670px){
@@ -171,11 +179,15 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #pHz::-webkit-inner-spin-button{appearance:none;margin:0}
   #physical .drive>label{align-self:center}
   #physical .drive>.ends,#pTune,#pError{grid-column:1/-1}
+  #physical .drive:has(#pRankControl:not([hidden])),
   #physical .drive:has(:is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl:not([hidden])){
     grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px
   }
-  #physical .p-range,#physical :is(#pSignalControl,#pAirControl,#pFitControl){grid-row:4;grid-column:auto;margin-top:13px}
+  #physical .p-range,#physical :is(#pSignalControl,#pAirControl,#pFitControl,#pMixControl,#pRankControl){grid-row:4;grid-column:auto;margin-top:13px}
+  #physical #pRankControl:not([hidden]) ~ #pAirControl,
   #physical :is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl{grid-column:1/-1;grid-row:5}
+  #physical .drive:has(#pMixControl:not([hidden])) > #pMixControl{grid-column:1/-1;grid-row:5}
+  #physical .drive:has(#pMixControl:not([hidden])) > .p-range:has(#pForce){grid-column:1/-1}
   #physical #pAirControl .ends{display:none}
   #physical .p-range input{margin-top:0}
   #physical #pFitControl .ends{display:none}

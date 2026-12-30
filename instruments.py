@@ -25,7 +25,7 @@ from projects.docs.instruments.design.catalogue import default_port
 # Keep solid packs, saved graph links and compiled programs on the same
 # release. The projects checkout supplies the compatible player and study.
 SOUNDS = "92bd6e3c8fde603daa2d3503355d00079f51c599"
-PLAYER_REVISION = "92bd6e3c8fde603daa2d3503355d00079f51c599"
+PLAYER_REVISION = "816d12ee3a386fe73da7c501c1a325f87c3e358a"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -62,15 +62,38 @@ def pitch_omissions():
     return report["summary"], report["models"]
 
 
+def comparison_studies():
+    """Keep each published exploratory study bound to its own player and ledger."""
+    seen = set()
+    for name in ("observations", "notes"):
+        folder = DOCS / "bench" / name
+        if not folder.is_dir():
+            continue
+        data = json.loads((folder / "snapshot.json").read_bytes())
+        if not player_matches(data["method_sha256"]):
+            continue
+        models = set(data["programs"])
+        if models != data["summary"].keys() or seen & models:
+            raise ValueError("Ambiguous exploratory comparison.")
+        seen.update(models)
+        ledger = (folder / "sources.jsonl").read_bytes()
+        if digest(ledger) != data["source_lock"]:
+            raise ValueError("Changed recording credits.")
+        lines = ledger.splitlines()
+        credits = {item["id"]: item for item in map(json.loads, lines)}
+        if len(credits) != len(lines):
+            raise ValueError("Duplicate recording credit.")
+        yield name, data, credits
+
+
 @lru_cache(maxsize=1)
 def comparisons():
-    directory = DOCS / "bench/observations"
-    if not directory.is_dir():
-        return {}, {}
-    snapshot = json.loads((directory / "snapshot.json").read_bytes())
-    if not player_matches(snapshot["method_sha256"]):
-        return {}, {}
-    return snapshot["summary"], snapshot["programs"]
+    reports, signatures = {}, {}
+    for name, data, _ in comparison_studies():
+        for slug, report in data["summary"].items():
+            reports[slug] = {"study": name, "window_ms": 740, **report}
+        signatures.update(data["programs"])
+    return reports, signatures
 
 
 def checked_rows(path, expected):
@@ -81,6 +104,49 @@ def checked_rows(path, expected):
 
 
 METRICS = ("bands_db", "level_db", "overlap")
+
+
+def recording(row, credit, study):
+    """One reference per observation, including multiple efforts or segments."""
+    if (credit["id"] != row["id"] or credit["instrument"] != row["instrument"]
+            or credit["sha256"] != row["sha256"]
+            or credit["licence"] != "CC0-1.0"
+            or not credit["page"].startswith(("https://freesound.org/", "https://opengameart.org/"))):
+        raise ValueError("Wrong recording credit.")
+    item = {k: credit[k] for k in ("id", "creator", "page", "encoding", "licence", "sha256")}
+    if "editor" in credit:
+        item["editor"] = credit["editor"]
+    effort = int(row["effort"])
+    if not 1 <= effort <= 100 or credit.get("effort", effort) != effort:
+        raise ValueError("Wrong recording effort.")
+    # The rise calculation can extend beyond the level and spectral window.
+    window = int(row["rise_window_ms"])
+    times = {k: float(row[k]) for k in ("source_t90_ms", "model_t90_ms")}
+    if window <= 0 or any(not 0 <= t <= window for t in times.values()):
+        raise ValueError("Invalid rise measurement.")
+    item.update(label=credit.get("title") or credit["label"], effort=effort,
+                review=row["review"], rise_window_ms=window, **times)
+    if "segments" in credit:
+        member = int(row["segment"])
+        if not 1 <= member <= len(credit["segments"]):
+            raise ValueError("Unknown recording segment.")
+        segment = credit["segments"][member - 1]
+        if any(int(row[key]) != segment[key] for key in ("start", "stop")):
+            raise ValueError("Wrong recording segment.")
+        item.update(segment=member, start_frame=segment["start"], stop_frame=segment["stop"],
+                    rate=credit["rate"])
+    if int(row.get("window_ms", 740)) != study.get("window_ms", 740):
+        raise ValueError("Wrong comparison window.")
+    # Variants compare exactly the same source. Never add them to the sample count.
+    for path in study.get("paths", {}):
+        if path not in ("saw", "pulse") or row["instrument"] != "synthesizer":
+            raise ValueError("Unknown oscillator balance.")
+        values = {key: float(row[path + "_" + key]) for key in (*METRICS, "model_t90_ms")}
+        if (not all(math.isfinite(x) and x >= 0 for x in values.values())
+                or values["overlap"] > 1 or values["model_t90_ms"] > window):
+            raise ValueError("Invalid oscillator comparison.")
+        item.setdefault("paths", {})[path] = values
+    return item
 
 
 def contact_totals(report, key):
@@ -142,14 +208,27 @@ def position_evidence():
                         if row["fit"] == "1" and row["model"] in data["programs"]:
                             record(row["model"], row, "reserved")
 
-    path = bench / "observations/snapshot.json"
-    if path.is_file():
-        data = json.loads(path.read_bytes())
-        if player_matches(data["method_sha256"]):
-            add_models(data["programs"])
-            for row in checked_rows(path.with_name("measurements.csv"), data["measurements_sha256"]):
-                if row["status"] == "compared":
-                    record(row["instrument"], row, "exploratory")
+    for name, data, credits in comparison_studies():
+        add_models(data["programs"])
+        path = bench / name / "measurements.csv"
+        observed = set()
+        for row in checked_rows(path, data["measurements_sha256"]):
+            if row["status"] != "compared":
+                continue
+            slug = row["instrument"]
+            record(slug, row, "exploratory")
+            credit = recording(row, credits[row["id"]], data["summary"][slug])
+            identity = (credit["sha256"], credit.get("segment"))
+            if identity in observed:
+                raise ValueError("Duplicate recording comparison.")
+            observed.add(identity)
+            sources = reports[slug].setdefault("references", {})
+            sources.setdefault(row["port"], []).append(credit)
+        for slug, study in data["summary"].items():
+            references = reports[slug].get("references", {})
+            if (len(references) != study["positions"]
+                    or sum(map(len, references.values())) != study["comparisons"]):
+                raise ValueError("Wrong number of referenced positions.")
 
     path = bench / "strikes/snapshot.json"
     if path.is_file():

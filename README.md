@@ -42,10 +42,14 @@ Follow the strongest peak or hold a frequency as the sound decays.
 that position. The WAV stays in the browser. The comparison also works
 inside a saved lab.
 Trace the graph edges from a vibrating element to its actuator and assembly.
+Try [one reed register](https://vibes-lab.madfam.io/?port=12&register=main#reed-organ)
+or [a single saw oscillator](https://vibes-lab.madfam.io/?port=24&mix=0#synthesizer)
+before adding the second sound. The [listening guide](docs/instruments.md#isolate-a-reed-register-or-oscillator)
+explains which comparisons use these controls.
 Under **Save this study**, choose **Save offline lab**. Reopen the downloaded
 HTML in a browser to continue at the same position, drive, node and frame.
 [Save all 62 models offline](https://vibes-lab.madfam.io/api/v1/instruments?view=collection)
-in one 42.3 MB file, or [choose a subset](docs/instruments.md#take-a-collection-offline)
+in one file of about 43 MB, or [choose a subset](docs/instruments.md#take-a-collection-offline)
 from a local checkout.
 See [physical instruments](docs/instruments.md) for download formats,
 calibration limits and the same-position links to Yantra4D and Nuit One.
