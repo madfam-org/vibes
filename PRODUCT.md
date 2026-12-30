@@ -57,6 +57,7 @@ microphone, cookies or third-party requests.
 | --- | --- |
 | Inspect a position | A physical instrument program, mapped to actual graph nodes. Open its geometry in Yantra4D or play the same position in Nuit One. |
 | Save a physical study | The original graph, compiled program, settings and partials, or a stereo 24-bit WAV at 48, 96 or 192 kHz. |
+| Compare your own take | A separate report with the physical model, settings, a WAV fingerprint when available and onset-aligned readings. Audio and file names stay out of the download. |
 | Save graph | The reusable node definition, layer edits, MIT notice and any source provenance. Tuning and fret choices stay external. |
 | Save response | One simulated result at the chosen inputs and its preview settings. Recorded studies include attribution. Independent probes stay out of instrument banks. |
 | Save graph WAV | An independent 24-bit render at 44.1 kHz with settings, graph identity and calibration credits. |

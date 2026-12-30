@@ -15,12 +15,12 @@ from pathlib import Path
 from hyperobjects_sound import read_complex
 from hyperobjects_sound.graph import compile_program
 from instruments import wiring
-from portable import bundle
+from portable import bundle, comparison_worker
 g = read_complex(Path("projects/classical-guitar/project.json"))["graph"]
 p = compile_program(g)
-print(json.dumps([p, wiring(g, p["instrument"]), bundle()]))
+print(json.dumps([p, wiring(g, p["instrument"]), bundle(), comparison_worker()]))
 `],{cwd:__dirname, maxBuffer:8*1024*1024}));
-const [program,wiring,playerCode] = programAndWiring;
+const [program,wiring,playerCode,takeCode] = programAndWiring;
 const port = 62;
 const settings = {rate:48000, seconds:0.25, velocity:0.68, calibration:1};
 
@@ -291,4 +291,96 @@ test('silence has no spectral peak or fabricated level and a bad window is rejec
   assert.throws(() => spectrum.analyse(wave.slice(0,1500),0,32),RangeError);
   wave[30]=NaN;
   assert.throws(() => spectrum.analyse(wave,0,32),RangeError);
+});
+
+const meter = require('./web/take-worker.js');
+function tone(t,loss=3,delay=0.05) {
+  t = Math.max(0,t-delay);
+  return 0.28*Math.sin(2*Math.PI*440*t)*Math.exp(-loss*t);
+}
+function recording(hz=48000,channels=1,signal=tone,format=1) {
+  const bytes = format===1 ? 2 : 4, size = hz*channels*bytes;
+  const audio = Buffer.alloc(44+size);
+  audio.write('RIFF'); audio.writeUInt32LE(size+36,4);
+  audio.write('WAVEfmt ',8); audio.writeUInt32LE(16,16);
+  audio.writeUInt16LE(format,20); audio.writeUInt16LE(channels,22);
+  audio.writeUInt32LE(hz,24); audio.writeUInt32LE(hz*channels*bytes,28);
+  audio.writeUInt16LE(bytes*channels,32); audio.writeUInt16LE(bytes*8,34);
+  audio.write('data',36); audio.writeUInt32LE(size,40);
+  for (let i=0; i<hz; ++i) for (let c=0; c<channels; ++c) {
+    const value = signal===tone ? tone(i/hz) : signal(i/hz,c);
+    const offset = 44+(i*channels+c)*bytes;
+    if (format===1) audio.writeInt16LE(Math.round(value*32768),offset);
+    else audio.writeFloatLE(value,offset);
+  }
+  return audio.buffer;
+}
+
+test('isolated WAV comparison reproduces the Python field-kit grid at six rates', async () => {
+  // Independent bench.meter.acquire and design.compare.metrics values for the
+  // pulses above, rounded to six places by the Python reference implementation.
+  const mono = Float32Array.from({length:48000},(_,i)=>tone(i/48000,6,0.02));
+  for (const [rate,shape,level] of [
+    [24000,.268504,6.890718], [44100,.152440,6.890752], [48000,.151869,6.890746],
+    [88200,.156720,6.890772], [96000,.157676,6.890759], [192000,.160194,6.890758],
+  ]) {
+    const take = await meter.analyse(recording(rate));
+    const {metrics,reference,model,previews} = meter.match([mono,mono],take);
+    assert.equal(reference.onset_ms,2308/48);
+    assert.equal(model.onset_ms,868/48);
+    assert.equal(reference.rise_ms,7.5);
+    assert.ok(Math.abs(reference.strongest_320ms_hz-440)<0.1);
+    assert.equal(reference.envelope_db.length,164);
+    assert.ok(Math.abs(metrics.bands_db-shape)<1e-6);
+    assert.ok(Math.abs(metrics.level_db-level)<1e-6);
+    assert.ok(metrics.overlap>0.99999);
+    assert.equal(previews.length,2);
+    for (const wave of previews) {
+      assert.equal(wave.length,39360);
+      assert.equal(wave[0],0);
+      assert.equal(wave.at(-1),0);
+      assert.ok(wave.every(x=>Math.abs(x)<0.12501));
+    }
+  }
+});
+
+test('reject malformed, silent, short and overloaded takes before comparison', async () => {
+  assert.throws(()=>meter.read(new ArrayBuffer(43)),/WAV/);
+  const file = recording();
+  assert.throws(()=>meter.read(file.slice(0,-8)),/size/);
+  assert.throws(()=>meter.read(recording(16000)),/sample rate/);
+  assert.throws(()=>meter.read(recording(48000,3)),/stereo/);
+  assert.throws(()=>meter.read(recording(48000,1,()=>0.32)),/No clear/);
+  assert.throws(()=>meter.read(recording(48000,1,()=>-1)),/clips/);
+  assert.throws(()=>meter.read(recording(48000,1,()=>Infinity,3)),/WAV/);
+  await assert.rejects(meter.analyse(recording(48000,1,t=>tone(t,2,0.9))),/820 ms/);
+  const bytes = new DataView(file);
+  bytes.setUint32(24,96000,true); bytes.setUint32(28,192000,true);
+  assert.throws(()=>meter.read(file),/seconds/);
+});
+
+test('opposite channels and floating-point WAVs preserve the isolated left signal', async () => {
+  const {ref,info} = await meter.analyse(recording(48000,2,(t,c)=>tone(t)*(c?-1:1),3));
+  assert.equal(info.channel,'left');
+  assert.equal(info.format,'float');
+  assert.ok(info.flags.join(' ').includes('cancellation'));
+  assert.ok(Math.abs(ref.stats.strongest_320ms_hz-440)<0.1);
+});
+
+test('offline worker compares a 24-bit model export without changing the model channels', async () => {
+  const {prepare} = await import(root+'perform.mjs');
+  const {Renderer,wav} = await import(root+'audio.mjs');
+  const plan = prepare(program,port,{...settings,seconds:1.6});
+  const channels = new Renderer(plan).read(76800);
+  const copy = channels.map(x=>x.slice());
+  const bytes = wav(channels,48000).buffer;
+  const messages = [], self = {postMessage:v=>messages.push(v)};
+  vm.runInNewContext(takeCode+'\ncompareRecording()', {self});
+  await self.onmessage({data:{bytes}});
+  assert.equal(messages[0].ready,true);
+  await self.onmessage({data:{channels,id:8}});
+  assert.equal(messages[1].id,8);
+  assert.equal(messages[1].result.reference.bits,24);
+  assert.ok(messages[1].result.metrics.overlap>0.99999);
+  assert.deepEqual(channels,copy);
 });

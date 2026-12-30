@@ -38,7 +38,10 @@ Choose **Show envelope** to [follow the attack](docs/instruments.md#follow-the-a
 on any model, then jump to 90% and inspect individual cycles.
 Choose **Show spectrum** to [measure the rendered signal](docs/instruments.md#measure-the-rendered-signal).
 Follow the strongest peak or hold a frequency as the sound decays.
-Follow the graph edges from a vibrating element to its actuator and assembly.
+[Compare your own take](docs/instruments.md#compare-your-own-take) with
+that position. The WAV stays in the browser. The comparison also works
+inside a saved lab.
+Trace the graph edges from a vibrating element to its actuator and assembly.
 Under **Save this study**, choose **Save offline lab**. Reopen the downloaded
 HTML in a browser to continue at the same position, drive, node and frame.
 [Save all 62 models offline](https://vibes-lab.madfam.io/api/v1/instruments?view=collection)

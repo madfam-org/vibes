@@ -170,3 +170,41 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #pFiles{margin-top:5px}
   #physical .plots{margin-top:20px}
 }
+
+/* Local comparison uses a solid trace for the take and a dashed model trace. */
+#pTakeReadings :is(th,td):first-child{text-align:left}
+#pTakeReadings tbody th{font-weight:500}
+#pTakeReadings td{white-space:nowrap}
+#pCompare p,#pTakeSaveHint{font-size:15px;line-height:1.5;text-wrap:pretty}
+#pCompare p{margin:0 0 10px}
+#pCompare p:empty{display:none}
+#pTakeTarget{font-weight:700;color:var(--purple)}
+#pCompare .p-take-actions,#pCompare .p-take-legend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 22px;margin-bottom:10px}
+#pCompare #pChooseTake{padding:8px 18px;border:2px solid var(--ink);border-radius:9px;color:var(--ink);background:var(--gold);text-decoration:none}
+#pCompare #pChooseTake:hover{box-shadow:inset 0 0 0 2px white}
+#pTakeName{min-width:0;max-width:min(360px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pTakeName:empty{display:none}
+#pTakeStatus,#pTakeSaveHint,.p-take-legend span{color:#49414e}
+.p-take-legend span{font-size:14px}
+#pHearTake,#pHearModel{display:inline-flex;align-items:center;gap:8px}
+#pHearTake::before,#pHearModel::before{content:"";width:26px;border-top:3px solid}
+#pHearTake{color:var(--purple)}
+#pCompare #pHearModel{color:var(--forest)}
+#pHearModel::before{border-top-style:dashed}
+#pCompare [aria-pressed=true]{text-decoration-thickness:3px}
+#pTakePlot{height:160px;margin-bottom:8px}
+.p-take-stats{display:flex;flex-wrap:wrap;gap:8px 6%;padding:12px 0;margin:14px 0;border-top:1px solid #cdc6d0;border-bottom:1px solid #cdc6d0}
+.p-take-stats dt{font-size:14px}
+.p-take-stats dd{margin:4px 0 0;font-size:21px;font-weight:600}
+#pTakeCaution{color:#75203a}
+#pTakeSave{margin-right:12px}
+#pTakeResult{padding-bottom:14px}
+@media(max-width:500px){
+  #pCompare .p-take-legend{gap:0 16px}
+  #pCompare .p-take-actions{gap:0 12px}
+  #pTakeName{order:1;flex-basis:100%;margin-top:6px}
+  #pTakeSaveHint{display:block}
+  #pTakeReadings{font-size:14px}
+  .p-take-stats{gap:8px 5%}
+  .p-take-stats dd{font-size:17px}
+}

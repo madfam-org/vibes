@@ -337,5 +337,32 @@ const PhysicalPlots = (() => {
     group(before,true);
     group(after,false);
   }
-  return {draw, connections, envelope};
+  function comparison({reference,model}) {
+    const {g,w,h} = plot(ui.pTakePlot);
+    const x = ms => 34+(w-60)*ms/820;
+    const y = db => 12+(h-42)*(-db/60);
+    g.font = '500 13px Figtree,sans-serif';
+    g.fillStyle = '#49414e';
+    g.textBaseline = 'middle';
+    g.textAlign = 'right';
+    for (const db of [0,-20,-40,-60]) {
+      line(g,x(0),y(db),x(820),y(db),'#cdc6d0');
+      g.fillText(db || '0 dB',x(0)-6,y(db));
+    }
+    g.textAlign = 'center';
+    for (const ms of (w<375 ? [0,400,820] : [0,200,400,600,820])) {
+      g.fillText(ms===820 ? '820 ms' : ms,x(ms),h-11);
+    }
+    for (const [v,colour,dash] of [[reference,purple,[]],[model,green,[6,5]]]) {
+      g.beginPath();
+      g.strokeStyle = colour;
+      g.lineWidth = 2;
+      g.setLineDash(dash);
+      v.envelope_db.forEach((db,i) => g.lineTo(x(2.5+5*i),y(db)));
+      g.stroke();
+    }
+    g.setLineDash([]);
+  }
+
+  return {draw, connections, envelope, comparison};
 })();

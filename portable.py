@@ -68,6 +68,17 @@ def bundle():
     return "\n".join(source)
 
 
+def comparison_worker():
+    """Inline only the fixed worker and transform code. User recordings stay data."""
+    source = (WEB / "take-worker.js").read_text()
+    dependency = "importScripts('/dsp.js','/physical-spectrum.js');"
+    if source.count(dependency) != 1:
+        raise ValueError("Unexpected take worker dependency.")
+    support = "\n".join((WEB / name).read_text() for name in ("dsp.js", "physical-spectrum.js"))
+    body = source.replace(dependency, support)
+    return "function compareRecording() {\n"+body+"\n}"
+
+
 @lru_cache(maxsize=1)
 def template():
     """Reuse the live controls, solver, WAV metadata, node graph and plots."""
@@ -79,9 +90,9 @@ def template():
     ))
     for font in WEB.glob("*.woff2"):
         styles = styles.replace(f"url(/{font.name})", f"url(data:font/woff2;base64,{b64(font.read_bytes())})")
-    script = bundle()+"\n"+"\n".join((WEB / name).read_text() for name in (
+    script = bundle()+"\n"+comparison_worker()+"\n"+"\n".join((WEB / name).read_text() for name in (
         "dsp.js", "lab-core.js", "graph-files.js", "physical-spectrum.js", "physical-plots.js",
-        "physical-nodes.js", "physical.js", "portable.js",
+        "physical-nodes.js", "physical-compare.js", "physical.js", "portable.js",
     ))
     if "</script" in script.lower() or "</style" in styles.lower() or "url(/" in styles:
         raise ValueError("Unexpected embedded resource.")

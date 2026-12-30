@@ -20,6 +20,7 @@
   <script defer src="/physical-spectrum.js"></script>
   <script defer src="/physical-plots.js"></script>
   <script defer src="/physical-nodes.js"></script>
+  <script defer src="/physical-compare.js"></script>
   <script defer src="/physical.js"></script>
   <script defer src="/collection.js"></script>
   <script defer src="/app.js"></script>
@@ -336,6 +337,42 @@
             <thead><tr><th>Frequency (Hz)</th><th>Peak gain</th><th>Role</th></tr></thead>
             <tbody id="pModes"></tbody>
           </table>
+        </details>
+        <details id="pCompare">
+          <summary>Compare your own take</summary>
+          <p id="pTakeTarget"></p>
+          <p id="pTakeHelp">Choose one note or impact in a WAV file (0.9–30 seconds, up to 40 MiB). The file stays in this tab. Changing the instrument or position clears it.</p>
+          <input type="file" id="pTakeFile" accept=".wav,audio/wav,audio/x-wav" aria-label="Isolated WAV" hidden>
+          <div class="p-take-actions">
+            <button type="button" id="pChooseTake" aria-describedby="pTakeHelp">Choose WAV</button>
+            <bdi id="pTakeName"></bdi>
+            <button type="button" id="pDropTake" hidden>Remove take</button>
+          </div>
+          <p id="pTakeStatus" role="status"></p>
+          <div id="pTakeResult" hidden>
+            <div class="p-take-legend">
+              <button type="button" id="pHearTake" aria-pressed="false">Hear take</button>
+              <button type="button" id="pHearModel" aria-pressed="false">Hear model</button>
+              <span>From onset · matched level</span>
+            </div>
+            <canvas id="pTakePlot" role="img" aria-label="Relative levels over the first 820 milliseconds. Solid line for the take, dashed for the model."></canvas>
+            <table id="pTakeReadings" aria-label="Measured response from onset">
+              <thead><tr><th scope="col">From onset</th><th scope="col">Take</th><th scope="col">Model</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Time to 90% level</th><td id="pTakeRise"></td><td id="pModelRise"></td></tr>
+                <tr><th scope="row">Strongest peak in 320 ms</th><td id="pTakeTop"></td><td id="pModelTop"></td></tr>
+              </tbody>
+            </table>
+            <dl class="p-take-stats">
+              <div><dt>Band error</dt><dd id="pTakeBands"></dd></div>
+              <div><dt>Level error</dt><dd id="pTakeLevel"></dd></div>
+              <div><dt>Overlap</dt><dd id="pTakeOverlap"></dd></div>
+            </dl>
+            <p>Lower errors and higher overlap mean a closer match to this take. The room, microphone and playing technique also affect the result.</p>
+            <p id="pTakeCaution"></p>
+            <button type="button" id="pTakeSave" aria-describedby="pTakeSaveHint">Save comparison</button>
+            <span id="pTakeSaveHint">JSON with settings and measurements. No audio or filename.</span>
+          </div>
         </details>
         <details id="pEvidence">
           <summary>Calibration and evidence</summary>

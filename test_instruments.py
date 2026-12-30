@@ -158,6 +158,12 @@ class ProgramsTest(unittest.TestCase):
             if url in instruments.PLAYER:
                 self.assertIn("javascript", h["Content-Type"])
                 self.assertEqual(body, instruments.PLAYER[url].read_bytes())
+        for url in ("/physical-spectrum.js", "/physical-compare.js", "/take-worker.js"):
+            self.assertEqual(call(self.app, url, host="vibes.madfam.io")[0]["status"], 404)
+            headers, code = call(self.app, url)
+            self.assertEqual(headers["status"], 200)
+            self.assertIn("javascript", headers["Content-Type"])
+            self.assertEqual(code, (portable.WEB / url[1:]).read_bytes())
         for path in ("/instruments/player/probe.mjs", "/instruments/player/../design/catalogue.py"):
             self.assertEqual(call(self.app, path)[0]["status"], 404)
         for query in ("view=program", "slug=", "slug=a&slug=b", "slug=x&view=other", "slug=a&path=b"):
@@ -189,6 +195,8 @@ class ProgramsTest(unittest.TestCase):
             key = "classical-guitar."+view+".json.gz"
             body = re.search(rb'id="'+re.escape(key.encode())+rb'">([A-Za-z0-9+/=]+)</script>', page)[1]
             raw = base64.b64decode(body, validate=True)
+            # Zero timestamp, standard compression and no platform marker.
+            self.assertEqual(raw[:10], bytes.fromhex("1f 8b 08 00 00 00 00 00 00 ff"))
             self.assertEqual(instruments.digest(raw), catalogue["checks"][key])
             self.assertEqual(gzip.decompress(raw), call(self.app, query="slug=classical-guitar&view="+view)[1])
         for tag in (b"script", b"style"):
@@ -196,6 +204,9 @@ class ProgramsTest(unittest.TestCase):
             self.assertIn(b"'sha256-"+base64.b64encode(hashlib.sha256(body).digest())+b"'", page)
         self.assertIn(b"default-src 'none'", page)
         self.assertIn(b'id="point">{}</script>', page)
+        self.assertIn(b'id="pTakeFile"', page)
+        self.assertIn(portable.comparison_worker().encode(), page)
+        self.assertNotIn(b"importScripts(", page)
         self.assertNotRegex(page, rb"""(?:<script src=|<link |fetch\(|/excerpts/|unsafe-eval|unsafe-inline)""")
         for notice in (b"GNU AFFERO GENERAL PUBLIC LICENSE", b"SIL OPEN FONT LICENSE",
                        b"Permission is hereby granted", b"Figtree", b"Amarante"):

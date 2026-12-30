@@ -46,6 +46,64 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    model, zero-based position and air rise. Laboratory drive and effort settings stay
    in the lab. Synesthesia is part of the signed-in practice workflow.
 
+## Compare your own take
+
+Pick the playing position **before** listening. For a guitar comparison,
+choose [E3 on the fourth string at the second fret](https://vibes-lab.madfam.io/?port=62#classical-guitar).
+Start with a single clean pluck. Keep the microphone, distance, tuning and
+playing technique fixed across repeats.
+
+1. Open **Compare your own take**. Use **Choose WAV** to select one isolated
+   sound. Include a little quiet time before it. Start playing within the first
+   second and leave at least 820 ms after the onset. Use mono or stereo WAV,
+   integer PCM at 16, 24 or 32 bits or 32-bit float, from 24 to 192 kHz.
+   Files can last 0.9–30 seconds and contain up to 40 MiB.
+2. **Hear take** and **Hear model** play the first 820 ms from each detected
+   onset. The listening copies have matched RMS levels, a peak limit and a
+   short edge taper. Neither the measurements nor the solver use that gain.
+   Follow the solid purple and dashed green lines. Each shows 5 ms RMS
+   relative to its own maximum. The rise time marks the centre of the first
+   block to reach 90% of that maximum.
+3. Compare the strongest peaks over the first 320 ms. Check the playing
+   position if they differ. A harmonic, a drone or a body resonance can
+   dominate even when the string or air column is in tune.
+4. Vary the drive, effort or calibration to hear the same take against a
+   different response. **Remove take** clears it. Changing instrument or
+   playing position also clears it. The model never learns from the file.
+
+**Save comparison** writes a separate JSON report. It includes the model
+identity, controls, analysis settings, relative level traces, errors,
+source format and a file fingerprint when Web Crypto is available.
+The file name and audio stay out of the report, ordinary exports and
+offline lab. The browser reads the WAV in this tab without an upload,
+microphone or persistent audio store. A saved lab can repeat the
+comparison offline when you choose the WAV again.
+
+### What the readings mean
+
+The [recording kit](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench)
+uses the same comparison grid. The lab compares the stereo mean of the
+current three-second **preview** with the isolated take. The take uses
+its first 11 seconds at most. A strong side signal relative to the stereo
+mean selects the left channel and raises a warning. The analysis converts
+to 48 kHz, applies a 16 Hz high pass, then locates a rise in 3 ms power.
+It rejects silence, clipping and insufficient time after onset.
+
+- **Band error** compares the shape of 46 overlapping frequency bands
+  from 32.7 Hz to 19.34 kHz. Each frame is normalised before the difference
+  in dB is calculated.
+- **Level error** compares how the two sounds rise and fade. It uses all
+  15 windows centred from 1.5 to 740 ms after onset. Levels are relative
+  to each signal's highest window, with a floor of −60 dB.
+- **Overlap** is the mean dot product of the normalised amplitude vectors.
+  A value close to one means similar spectral balance. Band error and
+  overlap use only windows where the recording is above −35 dB.
+
+Both errors are root mean square differences. A single take reflects the
+player, instrument, room and signal chain. Use the kit to record setup
+details and compare planned repeats. A personal report leaves the public
+calibration evidence and the unmeasured design status unchanged.
+
 ## Measure the rendered signal
 
 Open [xylophone G5](https://vibes-lab.madfam.io/?port=26#xylophone).

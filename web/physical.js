@@ -4,6 +4,9 @@ function createPhysicalLab(source) {
   const hzRate = 48000, seconds = 3;
   const airActions = new Set(['jet','lip','flue','single-reed','double-reed','breath','bellows']);
   let manifest, player, session, take, timer, frameRequest;
+  const comparison = createTakeComparison(source.compare,() => take && {
+    channels:take.channels,model:response(take.settings),
+  },halt);
   const stopError = () => new DOMException('Cancelled', 'AbortError');
   function config() {
     return manifest ??= source.index().catch(error => {manifest = null; throw error;});
@@ -86,6 +89,7 @@ function createPhysicalLab(source) {
     report();
   }
   function close() {
+    comparison.clear();
     cancelTake();
     session?.prime?.terminate();
     session?.links?.release?.();
@@ -145,11 +149,13 @@ function createPhysicalLab(source) {
       if (current === take) {
         Object.assign(take,result,{prefix:null});
         redraw();
+        comparison.match();
       }
       return result;
     }).catch(error => {
       if (current === take && !request.signal.aborted) {
         current.job = null;
+        comparison.pending('The model could not render. Try again with Play model.');
         report(error);
         ui.pPeak.textContent = 'Unavailable';
         if (current.spectrum) ui.pStrongest.textContent = 'Unavailable';
@@ -277,6 +283,7 @@ function createPhysicalLab(source) {
   function choosePort(reset,saved) {
     const {net} = session;
     const position = Number(ui.pPort.value);
+    if (session.port!==position) comparison.clear();
     session.port = position;
     if (reset) {
       session.envelope = saved?.envelope === true;
@@ -338,6 +345,7 @@ function createPhysicalLab(source) {
     const {base,program,port,api,net} = session;
     const exact = mode === 'direct';
     ui.pSpectrum.disabled = exact && !ui.pHz.validity.valid;
+    comparison.pending(ui.pSpectrum.disabled ? 'Choose a valid drive frequency to compare.' : undefined);
     if (ui.pSpectrum.disabled) {
       ui.pBins.hidden = ui.pBins.disabled = ui.pMeter.hidden = true;
       ui.pSpectrum.setAttribute('aria-expanded','false');
@@ -362,6 +370,8 @@ function createPhysicalLab(source) {
     const settings = {rate:hzRate,seconds,cents:session.cents,...(airRiseMs ? {airRiseMs} : {}),
       velocity:ui.pForce.valueAsNumber/100,calibration:ui.pFit.valueAsNumber/100};
     const voice = api.prepare(program,port,settings);
+    ui.pTakeTarget.textContent = [session.row.name.en,net.ports[port].label.en,short(voice.f0)+' Hz',
+      ui.pForce.value+'% effort'].join(' · ');
     const top = Math.max(0.000001,...voice.waves.map(w => w.peak));
     take = {settings,program,port,voice,top,api,showEnvelope:session.envelope,spectrum:session.spectrum,
       observe:api.observer(voice),request:new AbortController()};
@@ -375,6 +385,7 @@ function createPhysicalLab(source) {
   }
 
   function bind() {
+    comparison.bind();
     // Keep the element directly under Play on compact displays. Reflow the
     // controls in reading order so Tab follows the same path as touch.
     const compact = matchMedia('(max-width:960px)');

@@ -5,6 +5,7 @@ const packaged = (() => {
   // Reuse one worker URL and the same strict-mode solver body on both threads.
   const code = '('+synthesis.toString()+')().listen();';
   const worker = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  let comparison;
   const index = JSON.parse(ui.catalogue.textContent);
   async function unpack(slug,view,signal) {
     if (signal.aborted) throw new DOMException('Cancelled','AbortError');
@@ -33,6 +34,10 @@ const packaged = (() => {
     index:async () => index,
     runtime:async () => synthesis().api,
     worker:() => new Worker(worker),
+    compare() {
+      comparison ??= URL.createObjectURL(new Blob(['('+compareRecording.toString()+')();'],{type:'text/javascript'}));
+      return new Worker(comparison);
+    },
     program:(row,signal) => unpack(row.slug,'program',signal),
     async nodes(slug,signal) {
       const raw = await unpack(slug,'nodes',signal);
