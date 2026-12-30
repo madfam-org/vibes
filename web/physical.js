@@ -1,4 +1,79 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// A page can change ports faster than WebKit can load the worker module.
+// Keep one preview in flight and only the most recent request behind it.
+// Each message still creates a fresh renderer, filters and seeded excitation.
+function physicalSolver(start, reuse) {
+  let worker, active, waiting;
+  const cancelled = () => new DOMException('Cancelled','AbortError');
+
+  function discard() {
+    if (!worker) return;
+    worker.onmessage = worker.onerror = null;
+    worker.terminate();
+    worker = null;
+  }
+  function finish(error,data) {
+    const job = active;
+    active = null;
+    if (!reuse || error) discard();
+    if (job) {
+      job.signal.removeEventListener('abort',job.cancel);
+      if (!job.signal.aborted) {
+        if (error) job.reject(error);
+        else job.resolve(data);
+      }
+    }
+    pump();
+  }
+  function warm() {
+    if (worker) return;
+    const current = worker = start();
+    current.onerror = event => {
+      event.preventDefault();
+      if (worker === current) finish(Error('The solver could not start. Reload the lab to try again.'));
+    };
+    current.onmessage = ({data}) => {
+      if (worker !== current || !active) return;
+      if (data.prefix) {
+        if (!active.signal.aborted) active.early(data.prefix);
+      } else finish(data.error ? Error(data.error) : null,data);
+    };
+  }
+  function pump() {
+    if (active || !waiting) return;
+    active = waiting;
+    waiting = null;
+    try {
+      warm();
+      worker.postMessage(active.input);
+    } catch (error) {
+      finish(error);
+    }
+  }
+  function submit(input,signal,early) {
+    return new Promise((resolve,reject) => {
+      if (signal.aborted) throw cancelled();
+      const job = {input,signal,early,resolve,reject};
+      job.cancel = () => {
+        signal.removeEventListener('abort',job.cancel);
+        if (waiting === job) waiting = null;
+        // Let an interrupted preview drain. Ending the worker during module
+        // loading can cancel the next position's module requests in WebKit.
+        if (!reuse && active === job) {
+          active = null;
+          discard();
+        }
+        reject(cancelled());
+      };
+      waiting?.cancel();
+      waiting = job;
+      signal.addEventListener('abort',job.cancel,{once:true});
+      pump();
+    });
+  }
+  return {warm,submit,idle:() => worker && !active};
+}
+
 // The lab studies one driven response. Live musical timing belongs to Nuit One.
 function createPhysicalLab(source) {
   const hzRate = 48000, seconds = 3;
@@ -37,55 +112,11 @@ function createPhysicalLab(source) {
     return {row, bytes, net, program, index};
   }
 
-  // Retain at most one idle worker per open model. Each message still
-  // constructs a fresh renderer, including its seeded excitation and filters.
-  function idleSolver(owner,worker) {
-    owner.prime = worker;
-    worker.onmessage = null;
-    worker.onerror = event => {
-      event.preventDefault();
-      if (owner.prime === worker) owner.prime = null;
-      worker.terminate();
-    };
-  }
-
+  const previewSolver = physicalSolver(source.worker,true);
   function solve(program, port, settings, signal, file = false, early = null) {
-    return new Promise((resolve,reject) => {
-      if (signal.aborted) throw stopError();
-      // On entry the worker starts loading its modules in parallel with
-      // the graph. A download or a gallery preview owns a separate worker.
-      const owner = early && session?.program === program ? session : null;
-      const worker = owner?.prime ?? source.worker();
-      if (owner) owner.prime = null;
-      let settled = false;
-      const done = (err,data) => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort',cancel);
-        if (!err && owner && owner === session && !owner.prime) idleSolver(owner,worker);
-        else {
-          worker.onmessage = null;
-          worker.terminate();
-        }
-        if (err) reject(err);
-        else resolve(data);
-      };
-      const cancel = () => done(stopError());
-      signal.addEventListener('abort',cancel,{once:true});
-      worker.onerror = event => {
-        event.preventDefault();
-        done(Error('The solver could not start. Reload the lab to try again.'));
-      };
-      worker.onmessage = ({data}) => {
-        if (data.prefix) early(data.prefix);
-        else done(data.error ? Error(data.error) : null,data);
-      };
-      try {
-        worker.postMessage({program,port,settings,file,early:Boolean(early)});
-      } catch (error) {
-        done(error);
-      }
-    });
+    // Gallery previews and downloads own a separate, cancellable worker.
+    const solver = early ? previewSolver : physicalSolver(source.worker,false);
+    return solver.submit({program,port,settings,file,early:Boolean(early)},signal,early);
   }
 
   function report(error) {
@@ -113,7 +144,6 @@ function createPhysicalLab(source) {
   function close() {
     comparison.clear();
     cancelTake();
-    session?.prime?.terminate();
     session?.links?.release?.();
     session?.load.abort();
     session = null;
@@ -444,9 +474,8 @@ function createPhysicalLab(source) {
     if (mode !== 'port' && index >= 0 && index < voice.ids.length) ui.pElement.selectedIndex = index;
     if (voice.ids.includes(saved?.element)) ui.pElement.value = saved.element;
     chooseElement(mode !== 'port');
-    // An interrupted solve has no idle worker. Coalesce rapid position
-    // changes just like slider edits. Play always calls render directly.
-    if (mode === 'port' && session.prime) render(take).catch(() => {});
+    // Coalesce changes during a solve. Play always requests the latest port.
+    if (mode === 'port' && previewSolver.idle()) render(take).catch(() => {});
     else timer = setTimeout(() => {if (take) render(take).catch(() => {});},125);
   }
 
@@ -589,7 +618,7 @@ function createPhysicalLab(source) {
   async function open(compact,saved) {
     const loadRequest = new AbortController(), signal = loadRequest.signal;
     session = {load:loadRequest};
-    idleSolver(session,source.worker());
+    previewSolver.warm();
     const [model,wiring,api] = await Promise.all([
       load(compact.slug,signal),
       source.nodes(compact.slug,signal),

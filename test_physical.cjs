@@ -24,6 +24,91 @@ const [program,wiring,playerCode,takeCode] = programAndWiring;
 const port = 62;
 const settings = {rate:48000, seconds:0.25, velocity:0.68, calibration:1};
 
+function controlledSolver(reuse = true) {
+  const scope = {DOMException};
+  vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+  const workers = [];
+  const solver = scope.physicalSolver(() => {
+    const worker = {
+      messages:[], terminated:false,
+      terminate() { this.terminated = true; },
+      postMessage(input) { this.messages.push(input); },
+      deliver(data) { this.onmessage({data}); },
+    };
+    workers.push(worker);
+    return worker;
+  },reuse);
+  const prefixes = [];
+  function request(port) {
+    const control = new AbortController();
+    const result = solver.submit({port},control.signal,x => prefixes.push(x));
+    return {control,result};
+  }
+  return {solver,workers,request,prefixes};
+}
+
+test('switching ports during module load keeps a single worker and drops stale audio', async () => {
+  const {solver,workers,request,prefixes} = controlledSolver();
+  solver.warm();
+  const first = request(1), worker = workers[0];
+  first.control.abort();
+  await assert.rejects(first.result,{name:'AbortError'});
+  for (let port = 2; port < 20; port++) {
+    const pending = request(port);
+    pending.control.abort();
+    await assert.rejects(pending.result,{name:'AbortError'});
+  }
+  const latest = request(20);
+  solver.warm();
+  assert.equal(workers.length,1);
+  assert.equal(worker.terminated,false);
+  assert.deepEqual(worker.messages,[{port:1}]);
+  worker.deliver({prefix:'expired'});
+  worker.deliver({channels:'expired'});
+  assert.deepEqual(worker.messages,[{port:1},{port:20}]);
+  worker.deliver({prefix:'new'});
+  worker.deliver({channels:'new'});
+  assert.deepEqual(await latest.result,{channels:'new'});
+  assert.deepEqual(prefixes,['new']);
+  assert.ok(solver.idle());
+  const next = request(31);
+  worker.deliver({channels:'another instrument'});
+  assert.deepEqual(await next.result,{channels:'another instrument'});
+  assert.equal(workers.length,1);
+});
+
+test('the newest preview recovers from a failed module or render without reviving cancelled work', async () => {
+  const {workers,request} = controlledSolver();
+  const old = request(0);
+  const first = workers[0];
+  const stale = first.onmessage;
+  old.control.abort();
+  await assert.rejects(old.result,{name:'AbortError'});
+  const next = request(2);
+  first.onerror({preventDefault() {}});
+  assert.ok(first.terminated);
+  assert.equal(workers.length,2);
+  stale({data:{channels:'wrong'}});
+  workers[1].deliver({channels:'right'});
+  assert.deepEqual(await next.result,{channels:'right'});
+  const failed = request(3);
+  workers[1].deliver({error:'Unsupported position'});
+  await assert.rejects(failed.result,/Unsupported position/);
+  assert.ok(workers[1].terminated);
+  const retry = request(4);
+  workers[2].deliver({channels:'retry'});
+  assert.deepEqual(await retry.result,{channels:'retry'});
+});
+
+test('cancelling a download still releases its dedicated worker immediately', async () => {
+  const {workers,request} = controlledSolver(false);
+  const download = request(4);
+  download.control.abort();
+  await assert.rejects(download.result,{name:'AbortError'});
+  assert.equal(workers.length,1);
+  assert.ok(workers[0].terminated);
+});
+
 // Include the same script text the browser spins up in its offline worker.
 function portableWorker() {
   let result;
