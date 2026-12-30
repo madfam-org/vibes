@@ -23,6 +23,7 @@ from hyperobjects_sound.graph import SOUND_PACK
 
 from check_fidelity import read_results
 from excerpts import Excerpts, PREFIX
+from instruments import PLAYER, VIEWS, physical
 from library import FullCatalogue, Library
 from offline import template as offline_player
 
@@ -34,6 +35,11 @@ STATIC = {
     "/robots.txt": "text/plain; charset=utf-8",
     "/llms.txt": "text/plain; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
+    "/physical.js": "text/javascript; charset=utf-8",
+    "/physical-plots.js": "text/javascript; charset=utf-8",
+    "/physical-nodes.js": "text/javascript; charset=utf-8",
+    "/physical-worker.mjs": "text/javascript; charset=utf-8",
+    "/physical.css": "text/css; charset=utf-8",
     "/frames.js": "text/javascript; charset=utf-8",
     "/graph-files.js": "text/javascript; charset=utf-8",
     "/listen.js": "text/javascript; charset=utf-8",
@@ -72,6 +78,17 @@ def _query(raw: str, *allowed: str) -> dict[str, str]:
     return values
 
 
+def _gzip(header):
+    for encoding in header.lower().split(","):
+        name, _, weight = encoding.partition(";")
+        if name.strip() == "gzip":
+            if not weight.strip():
+                return True
+            match = re.fullmatch(r"q=(1(?:\.0{0,3})?|0(?:\.[0-9]{0,3})?)", weight.strip())
+            return bool(match and float(match[1]) > 0)
+    return False
+
+
 def _number(params: dict, name: str) -> float:
     try:
         value = float(params[name])
@@ -103,7 +120,11 @@ def _local_library(root, stamp):
     """Share one validated local snapshot until either half of a cartridge changes."""
     library = Library()
     for row in iter_catalog(root):
-        library.add(row)
+        graph = None
+        if physical(row):
+            folder = root if (root / "project.json").is_file() else root / row["slug"]
+            graph = (folder / "sound.graph.json").read_bytes()
+        library.add(row, graph_bytes=graph)
     return library
 
 
@@ -233,12 +254,35 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
         if path != "/ready":
             if not (landing or lab):
                 return send(421, {"error": "Unknown Vibes host."})
-            if landing and (path.startswith("/api/") or path.endswith(".js")
-                            or path in ("/collection.css", "/frames.css")):
+            if landing and (path.startswith("/api/") or path.endswith((".js", ".mjs"))
+                            or path in ("/collection.css", "/frames.css", "/physical.css")):
                 return send(404, {"error": "Use the lab at https://vibes-lab.madfam.io/"})
             if lab and path == "/landing.css":
                 return send(404, {"error": "Not found."})
         try:
+            if path in PLAYER:
+                _query(raw)
+                module = PLAYER[path]
+                if module.is_symlink() or module.parent.is_symlink():
+                    raise ValueError("Unexpected player path.")
+                return send(200, module.read_bytes(), "text/javascript; charset=utf-8")
+            if path == "/api/v1/instruments":
+                params = _query(raw, "slug", "view")
+                if not params:
+                    return send(200, sources().programs.index())
+                slug, view = params.get("slug"), params.get("view", "program")
+                if not slug or view not in VIEWS:
+                    raise BadQuery("Supply a slug and an optional view of program, graph or nodes.")
+                programs = sources().programs
+                if slug not in programs.rows:
+                    return send(404, {"error": "Unknown physical instrument."})
+                compressed = _gzip(environ.get("HTTP_ACCEPT_ENCODING", ""))
+                headers = [("Vary", "Accept-Encoding")]
+                if compressed:
+                    headers.append(("Content-Encoding", "gzip"))
+                if view == "graph":
+                    headers.append(("Content-Disposition", f'attachment; filename="{slug}.sound.graph.json"'))
+                return send(200, programs.read(slug, view, compressed), extra=headers)
             if path == "/api/v1/player":
                 _query(raw)
                 return send(200, offline_player(), "text/html; charset=utf-8", [

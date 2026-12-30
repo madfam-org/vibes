@@ -9,6 +9,8 @@ from pathlib import Path
 
 from hyperobjects_schemas.generator_output import canonical_json
 
+from instruments import Programs, physical
+
 
 def index_row(source):
     """Keep the search list small. Details carry the graph and full evidence."""
@@ -35,11 +37,16 @@ class Library:
         self.size = 0
         self.file = None
         self.local = {}
+        self.programs = Programs()
 
-    def add(self, source, stream=None, *, graph_digest=None):
+    def add(self, source, stream=None, *, graph_digest=None, graph_bytes=None):
         slug = source["slug"]
         if slug in self.spans:
             raise ValueError("Duplicate sound complex.")
+        if physical(source):
+            if not graph_bytes:
+                raise ValueError("A physical study needs the original graph.")
+            self.programs.add(source, graph_bytes, Path(stream.name).parent if stream else None)
         data = canonical_json(source)
         if self.spans:
             if stream is not None:
@@ -57,6 +64,7 @@ class Library:
         self.size += len(data)
 
     def save(self, directory, revision):
+        self.programs.save(directory, revision)
         info = {"revision": revision, "index": self.index, "spans": self.spans,
                 "origins": self.origins, "size": self.size}
         (directory / "sources.json").write_bytes(canonical_json(info) + b"\n")
@@ -83,6 +91,9 @@ class Library:
             offset = start+length+1
         if offset != self.size+1:
             raise ValueError("Incomplete graph index.")
+        # Check the enclosing catalogue first. Only its validated index can
+        # define the instrument set expected for this release.
+        self.programs = Programs.open(directory, revision, self.index, self.origins)
         return self
 
     def __getitem__(self, slug):

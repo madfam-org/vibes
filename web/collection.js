@@ -1,7 +1,8 @@
 // The catalogue is also the search index. Only the selected preview needs a response.
 const families = {all:'All sounds', instruments:'Instruments', nature:'Nature', voices:'Human voices', animals:'Animals'};
 const fold = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-const originOf = row => ({'VSCO 2 CE':'vsco', FSD50K:'fsd'})[row.graph.meta?.provenance?.library] || 'original';
+const isPhysical = row => row.graph.meta?.study?.tags?.includes('physical') === true;
+const originOf = row => isPhysical(row) ? 'physical' : ({'VSCO 2 CE':'vsco', FSD50K:'fsd'})[row.graph.meta?.provenance?.library] || 'original';
 const studyOf = row => row.graph.meta?.study || {
   family:'instruments', hz:220, tags:row.excitation.role === 'string'
     ? ['guitar','string','pluck','fretboard'] : ['tine','metal','strike']
@@ -27,11 +28,11 @@ function resultItem(row) {
   const family = element('span','family',families[study.family]);
   const text = element('div','description','');
   const credit = row.graph.meta?.provenance;
-  text.append(link,element('span','terms', [credit?.library || 'Original', ...study.tags.slice(0,3)].join(' · ')));
+  text.append(link,element('span','terms', [credit?.library || (isPhysical(row) ? 'Physical model' : 'Original'), ...study.tags.slice(isPhysical(row) ? 1 : 0,4)].join(' · ')));
   // The authored partial weights before pluck position, tuning and damping.
   const spectrum = element('span','weights','');
   spectrum.setAttribute('aria-hidden','true');
-  spectrum.title = 'Relative weights of the authored partials';
+  spectrum.title = isPhysical(row) ? 'Compact probe at the reference position' : 'Relative weights of the authored partials';
   const max = Math.max(...row.modes.map(m => m.gain));
   for (const mode of row.modes) {
     const bar = document.createElement('i');
@@ -39,7 +40,7 @@ function resultItem(row) {
     spectrum.append(bar);
   }
   const hz = element('span','frequency',short(study.hz)+' Hz');
-  const modes = element('span','mode-count',row.modes.length+' modes');
+  const modes = element('span','mode-count',isPhysical(row) ? 'Probe' : row.modes.length+' modes');
   li.append(button,text,family,spectrum,modes,hz);
   return li;
 }
@@ -97,6 +98,7 @@ function showResults() {
     button.setAttribute('aria-pressed', String(key === family));
     button.lastChild.textContent = matches.filter(row => key === 'all' || studyOf(row).family === key).length;
   }
+  ui.pShow.setAttribute('aria-pressed',String(ui.origin.value === 'physical'));
   const filtered = matches.filter(row => family === 'all' || studyOf(row).family === family);
   const sort = ui.sort.value;
   filtered.sort((a,b) => {
@@ -145,6 +147,8 @@ let family, previous, lastLink, navigation = 0;
 async function openView() {
   stopPreview();
   clearInspection();
+  Physical.close();
+  data = null;
   const request = ++navigation;
   ++serial;
   clearTimeout(pending);
@@ -171,6 +175,11 @@ async function openView() {
     ui.title.focus({preventScroll:true});
     status('Loading graph…');
     try {
+      if (isPhysical(row)) {
+        source = row;
+        await Physical.open(row);
+        return;
+      }
       const detail = await get('/api/v1/complexes?slug='+encodeURIComponent(row.slug));
       if (request !== navigation) return;
       source = detail;
@@ -181,6 +190,7 @@ async function openView() {
       if (request === navigation) status(error.message + ' Return to the list to try again.');
     }
   } else {
+    if (['port','node'].some(key => new URLSearchParams(location.search).has(key))) history.replaceState(null,'',ui.browse.href);
     if (!ui.results.childElementCount) showResults();
     if (previous && lastLink?.isConnected) lastLink.focus();
     previous = null;
@@ -192,7 +202,7 @@ function collection() {
   family = Object.hasOwn(families,params.get('family')) ? params.get('family') : 'all';
   ui.search.value = (params.get('q') || '').slice(0,120);
   if (['name','low','high','modes'].includes(params.get('sort'))) ui.sort.value = params.get('sort');
-  if (['fsd','vsco','original'].includes(params.get('source'))) ui.origin.value = params.get('source');
+  if (['fsd','vsco','original','physical'].includes(params.get('source'))) ui.origin.value = params.get('source');
   for (const [id,label] of Object.entries(families)) {
     const button = element('button','',label+' ');
     button.type = 'button';
@@ -201,6 +211,15 @@ function collection() {
     button.onclick = () => {family = id; showResults();};
     ui.families.append(button);
   }
+  Physical.bind();
+  const count = catalog.complexes.filter(isPhysical).length;
+  ui.pShow.hidden = count === 0;
+  ui.pShow.lastChild.textContent = count;
+  ui.pShow.onclick = () => {
+    family = 'all';
+    ui.origin.value = ui.origin.value === 'physical' ? 'all' : 'physical';
+    showResults();
+  };
   ui.sort.onchange = showResults;
   ui.origin.onchange = showResults;
   ui.more.onclick = () => {
@@ -242,6 +261,11 @@ function collection() {
   document.addEventListener('visibilitychange',() => {if (document.hidden) stopPreview();});
   const hash = location.hash;
   showResults();
-  if (hash) history.replaceState(null,'',location.pathname+location.search+hash);
+  if (hash) {
+    const next = new URL(location.href);
+    for (const key of ['port','node']) if (params.has(key)) next.searchParams.set(key,params.get(key));
+    next.hash = hash;
+    history.replaceState(null,'',next);
+  }
   openView();
 }

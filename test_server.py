@@ -29,6 +29,12 @@ def expected_sources():
     return catalog(ROOT)
 
 
+def local_edit_cache(test):
+    """Exercise the one-entry invalidation policy without evicting the suite's full snapshot."""
+    fresh = lru_cache(maxsize=1)(server._local_library.__wrapped__)
+    return patch.object(server, "_local_library", fresh)(test)
+
+
 class LabTest(unittest.TestCase):
     def setUp(self):
         # Exercise the immutable snapshot by default. The local-edit case
@@ -138,6 +144,7 @@ class LabTest(unittest.TestCase):
             self.request(url + "?" + query, 400)
 
     @patch.dict("os.environ", {"VIBES_REVISION": ""})
+    @local_edit_cache
     def test_local_edits_invalidate_sources_and_keep_provenance_in_detail(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
@@ -254,6 +261,7 @@ class LabTest(unittest.TestCase):
         self.assertIn(b'SIL OPEN FONT LICENSE', page.upper())
         self.assertLess(len(page), 150_000)
 
+    @local_edit_cache
     def test_fidelity_uses_only_the_exact_measured_graph(self):
         slug = "fsd-bark-100032"
         path = "/api/v1/fidelity?slug=" + slug

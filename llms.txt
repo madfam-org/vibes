@@ -4,6 +4,10 @@ Vibes has two hosts on one Enclii service. The [landing page](https://vibes.madf
 introduces the sound commons. The [lab](https://vibes-lab.madfam.io/) hosts
 the read-only API. Musical playback belongs to [Nuit One](https://nuit.one/).
 
+The [instrument guide](docs/instruments.md) connects each playing position
+to a physical sound graph, the source assembly in Yantra4D and a playable
+gesture in Nuit One.
+
 ## Read first
 
 - `AGENTS.md` — canonical agent operating instructions.

@@ -10,11 +10,15 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/collection.css">
   <link rel="stylesheet" href="/frames.css">
+  <link rel="stylesheet" href="/physical.css">
   <script defer src="/dsp.js"></script>
   <script defer src="/native.js"></script>
   <script defer src="/frames.js"></script>
   <script defer src="/graph-files.js"></script>
   <script defer src="/listen.js"></script>
+  <script defer src="/physical-plots.js"></script>
+  <script defer src="/physical-nodes.js"></script>
+  <script defer src="/physical.js"></script>
   <script defer src="/collection.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -47,6 +51,7 @@
             <option value="vsco">VSCO 2 CE</option>
             <option value="fsd">Freesound · FSD50K</option>
             <option value="original">Original studies</option>
+            <option value="physical">Physical models</option>
           </select>
         </label>
         <label>Sort by
@@ -59,7 +64,10 @@
           </select>
         </label>
       </div>
-      <div id="families" role="group" aria-label="Sound family"></div>
+      <div class="sounds">
+        <div id="families" role="group" aria-label="Sound family"></div>
+        <button id="pShow" type="button" aria-pressed="false" hidden>Physical models <span></span></button>
+      </div>
       <div class="total">
         <h2 id="resultCount" aria-live="polite"></h2>
         <button id="clear" type="button" hidden>Clear filters</button>
@@ -212,6 +220,96 @@
           <summary>Mode values and source</summary>
           <p id="basis"></p>
           <table><thead><tr><th>Frequency (Hz)</th><th>Gain</th><th>60 dB decay (s)</th></tr></thead><tbody></tbody></table>
+        </details>
+      </section>
+    </div>
+    <div id="physical" hidden>
+      <aside aria-label="Model controls">
+        <label>Physical model<select id="pModel"></select></label>
+        <label>Playing position<select id="pPort"></select></label>
+        <button type="button" id="pPlay" class="play" aria-pressed="false">Play model</button>
+        <div class="drive">
+          <label for="pHz">Drive frequency</label>
+          <div class="value"><input type="number" id="pHz" step="any" inputmode="decimal" required>Hz</div>
+          <input id="pTune" type="range" min="-1200" max="1200" value="0" aria-label="Shift in cents">
+          <div class="ends"><span id="pLo"></span><output for="pTune" id="pOffset"></output><span id="pHi"></span></div>
+          <div class="p-range">
+            <label for="pForce">Effort <output for="pForce" id="pEffort"></output></label>
+            <input id="pForce" type="range" min="1" max="100" value="68">
+          </div>
+          <div class="p-range" id="pFitControl">
+            <label for="pFit">Calibration <output for="pFit" id="pColour"></output></label>
+            <input id="pFit" type="range" min="0" max="100" value="100">
+            <div class="ends"><span>Model alone</span><span>Fitted</span></div>
+          </div>
+          <button type="button" id="pReset">Reset controls</button>
+        </div>
+        <p id="pError" role="status" hidden></p>
+        <details id="pFiles">
+          <summary>Save this study</summary>
+          <a id="pGraph" download>Node graph</a>
+          <a id="pProgram" download>Compiled program</a>
+          <button id="pResponse" type="button">Save response</button>
+          <label>Wave sample rate<select id="pRate">
+            <option value="48000">48 kHz</option>
+            <option value="96000">96 kHz</option>
+            <option value="192000">192 kHz</option>
+          </select></label>
+          <button type="button" id="pWav">Save 24-bit WAV</button>
+        </details>
+        <div class="p-links">
+          <a id="pPerform" href="https://nuit.one/practice/synesthesia">Play in Nuit One</a>
+          <a id="pInspect">View in Yantra4D</a>
+          <a id="pAssembly">Assembly source</a>
+        </div>
+      </aside>
+      <section aria-label="Instrument response">
+        <div class="graph-title"><h2>Vibrating element</h2><span id="pLaw"></span></div>
+        <div class="graph-area" id="pField">
+          <div class="p-annotate"><strong id="pPart"></strong><select id="pElement" aria-label="Active element" hidden></select><span id="pLength"></span></div>
+          <canvas id="pShape" aria-label="Signed mode shape at the selected instant"></canvas>
+          <div class="p-annotate"><span id="pQuantity"></span><span id="pComponent"></span></div>
+          <div id="pTime">
+            <label for="pFrame">Time <output for="pFrame" id="pMoment"></output></label>
+            <input id="pFrame" type="range" min="0" max="143999" value="2400" step="1">
+            <button type="button" id="pCycle" aria-pressed="false">Slow motion</button>
+          </div>
+        </div>
+        <div class="plots">
+          <figure>
+            <figcaption>Pressure wave <span id="pSpan"></span></figcaption>
+            <canvas id="pWave" aria-label="Left channel level over time"></canvas>
+            <div class="ends"><span id="pFrom"></span><span id="pPeak"></span><span id="pTo"></span></div>
+          </figure>
+          <figure>
+            <figcaption>Partial levels <span id="pWaves"></span></figcaption>
+            <canvas id="pBands" aria-label="Strength of each modelled partial by frequency"></canvas>
+            <div class="ends"><span id="pLow"></span><span id="pStrongest"></span><span id="pHigh"></span></div>
+          </figure>
+        </div>
+        <p class="p-note" id="pExplanation"></p>
+        <div class="graph-title p-wiring"><h2>Node graph</h2><span id="pCount"></span></div>
+        <div class="graph-area">
+          <div id="pNodes" aria-label="Connected nodes" role="group"></div>
+          <div id="pTrace">
+            <label>Selected node<select id="pNode"></select></label>
+            <button type="button" id="pFollow">Find vibrating element</button>
+          </div>
+        </div>
+        <p class="p-note" id="pMeaning"></p>
+        <details id="pValues">
+          <summary>Model dimensions and partials</summary>
+          <div id="pNumbers"></div>
+          <table>
+            <thead><tr><th>Frequency (Hz)</th><th>Peak gain</th><th>Role</th></tr></thead>
+            <tbody id="pModes"></tbody>
+          </table>
+        </details>
+        <details id="pEvidence">
+          <summary>Calibration and evidence</summary>
+          <p id="pFitNote"></p>
+          <div id="pScores"></div>
+          <a id="pCredits">Source notes and licences</a>
         </details>
       </section>
     </div>

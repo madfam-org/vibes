@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The test builds a real graph. Only the DOM and worker message boundary are stand-ins.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const {pathToFileURL} = require('node:url');
+const vm = require('node:vm');
+
+const root = pathToFileURL(join(__dirname,'projects/docs/instruments/player/')).href;
+const programAndWiring = JSON.parse(execFileSync(process.env.PYTHON || 'python', ['-c', `
+import json
+from pathlib import Path
+from hyperobjects_sound import read_complex
+from hyperobjects_sound.graph import compile_program
+from instruments import wiring
+g = read_complex(Path("projects/classical-guitar/project.json"))["graph"]
+p = compile_program(g)
+print(json.dumps([p, wiring(g, p["instrument"])]))
+`],{cwd:__dirname, maxBuffer:8*1024*1024}));
+const [program,wiring] = programAndWiring;
+const port = 62;
+const settings = {rate:48000, seconds:0.25, velocity:0.68, calibration:1};
+
+test('the first pressure trace and the finished stereo response share the same samples', async () => {
+  const {prepare} = await import(root+'perform.mjs');
+  const {Renderer} = await import(root+'audio.mjs');
+  const {trace} = await import(root+'motion.mjs');
+  const messages = [];
+  // Resolve the two absolute same-origin imports against the pinned public player.
+  const worker = readFileSync(join(__dirname,'web/physical-worker.mjs'),'utf8')
+    .replaceAll('/instruments/player/',root);
+  globalThis.self = {postMessage: msg => messages.push(msg)};
+  try {
+    await import('data:text/javascript;base64,'+Buffer.from(worker).toString('base64'));
+    self.onmessage({data:{program,port,settings,early:true}});
+  } finally {
+    delete globalThis.self;
+  }
+  assert.equal(messages.length,2);
+  const [{prefix},{channels,peak}] = messages;
+  const voice = prepare(program,port,settings);
+  const exact = new Renderer(voice);
+  const audio = exact.read(exact.remaining);
+  assert.ok(peak>0 && peak<1);
+  assert.deepEqual(channels,audio);
+  assert.deepEqual(prefix,audio[0].slice(0,4802));
+  for (const pixels of [310,760]) {
+    const span = Math.round(4*settings.rate/voice.f0);
+    assert.deepEqual(trace(prefix,2400,span,pixels),trace(audio[0],2400,span,pixels));
+  }
+});
+
+function selectors(initial) {
+  const location = new URL('https://vibes-lab.madfam.io/?port=62&node='+initial+'#classical-guitar');
+  const history = {replaceState: (_,title,path) => { location.href = path.href; }};
+  const element = () => ({
+    dataset:{}, append(){}, replaceChildren(){}, setAttribute(){},
+  });
+  const ui = {pNodes:element(),pNode:element(),pFollow:element(),pCount:element(),pMeaning:element()};
+  const nodes = vm.runInNewContext(readFileSync(join(__dirname,'web/physical-nodes.js'),'utf8')+'\nPhysicalNodes',
+    {ui,location,history,element,URL,URLSearchParams,Option:class {},short:value=>value.toFixed(3),
+      PhysicalPlots:{connections(){}}});
+  return {ui,nodes,location};
+}
+
+test('tuning preserves the inspected node and separates driven, sympathetic and silent branches', async () => {
+  const {prepare} = await import(root+'perform.mjs');
+  const {ui,nodes,location} = selectors('act');
+  let voice = prepare(program,port,settings);
+  const follow = nodes.setup(program.instrument,wiring,() => voice.ids[0],() => voice);
+  const visit = id => {ui.pNode.value = id;ui.pNode.onchange();};
+  follow();
+  assert.equal(ui.pNode.value,'act');
+  assert.match(ui.pMeaning.textContent,/68\.000% effort/);
+  follow();
+  assert.equal(location.searchParams.has('node'),false);
+  const f = voice.f0;
+  voice = prepare(program,port,{...settings,cents:-1200,velocity:0.25});
+  follow(true);
+  assert.ok(ui.pMeaning.textContent.startsWith((f/2).toFixed(3)+' Hz driven · '+f.toFixed(3)+' Hz original'));
+  visit('input');
+  assert.ok(ui.pMeaning.textContent.startsWith(voice.f0.toFixed(3)+' Hz'));
+  assert.equal(location.searchParams.get('node'),'input');
+  visit('probe');
+  assert.match(ui.pMeaning.textContent,/25\.000% effort/);
+  const sound = new Set(voice.waves.map(w=>w.source));
+  for (const [i,id] of wiring.elements.entries()) {
+    if (voice.ids.includes(i)) continue;
+    visit(id);
+    assert.ok(ui.pMeaning.textContent.startsWith(sound.has(i) ? 'Sympathetic response' : 'Inactive'));
+  }
+  follow({type:'click'});
+  assert.equal(ui.pNode.value,wiring.elements[voice.ids[0]]);
+});
+
+if (process.env.VIBES_TEST_RELEASE) {
+  test('every staged program maps its graph and produces a non-silent, reversible opening', async () => {
+    const {gunzipSync} = require('node:zlib');
+    const {createHash} = require('node:crypto');
+    const {prepare} = await import(root+'perform.mjs');
+    const {observer} = await import(root+'motion.mjs');
+    const {Renderer} = await import(root+'audio.mjs');
+    const path = process.env.VIBES_TEST_RELEASE;
+    const {instruments} = JSON.parse(readFileSync(join(path,'instruments.json')));
+    assert.equal(new Set(instruments.map(i=>i.slug)).size,62);
+    assert.deepEqual(instruments.filter(i=>i.rank).map(i=>i.rank),Array.from({length:50},(_,i)=>i+1));
+    let positions = 0;
+    for (const row of instruments) {
+      const read = type => gunzipSync(readFileSync(join(path,'instruments',row.slug+'.'+type+'.json.gz')));
+      const bytes = read('program');
+      assert.equal(bytes.length,row.bytes);
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256);
+      const program = JSON.parse(bytes);
+      const net = program.instrument;
+      const original = read('graph');
+      assert.equal(createHash('sha256').update(original).digest('hex'),row.source);
+      // The compiler's canonical JSON renders -0.0 as 0. Preserve the
+      // published bytes for the digest above and compare numeric values here.
+      const graph = JSON.parse(original,(_,v)=>Object.is(v,-0) ? 0 : v);
+      const ids = new Map(graph.nodes.map(n=>[n.id,n]));
+      const links = JSON.parse(read('nodes'));
+      assert.equal(ids.get(graph.outputs.voice).type,'perform');
+      assert.equal(net.origin.commit,row.assembly);
+      assert.equal(net.origin.slug,row.slug);
+      assert.equal(net.ports.length,row.ports);
+      assert.deepEqual(links.elements.map(id=>ids.get(id).params.system),net.systems);
+      positions += net.ports.length;
+      const voice = prepare(program,row.start,settings);
+      const observe = observer(voice);
+      const before = observe(0.05).span.map(s=>s.points.slice());
+      observe(0.13);
+      assert.ok(before.length && before.every(line=>line.every(Number.isFinite)),row.slug);
+      assert.deepEqual(observe(0.05).span.map(s=>s.points),before,row.slug);
+      const opening = new Renderer(voice).read(4802);
+      assert.equal(opening.length,2);
+      for (const lane of opening) {
+        assert.ok(lane.every(x=>Number.isFinite(x) && Math.abs(x)<1),row.slug);
+        assert.ok(lane.some(x=>Math.abs(x)>1e-6),row.slug);
+      }
+    }
+    assert.equal(positions,3575);
+  });
+}

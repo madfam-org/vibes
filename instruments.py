@@ -1,0 +1,170 @@
+"""Stage one performance network per sound graph, with its source and wiring.
+
+The public JSON program is byte-identical to the input of the Nuit player.
+No meshes, scientific Python stack, recording store or compiler on request.
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import hashlib
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from hyperobjects_schemas.generator_output import canonical_json
+from hyperobjects_sound.graph import compile_program
+
+from projects.docs.instruments.design.catalogue import default_port
+
+SOUNDS = "a1231129f0fd4460326e57551295d2ba4cad3a0b"
+SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
+UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
+DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
+PLAYER = {
+    f"/instruments/player/{name}.mjs": DOCS / "player" / f"{name}.mjs"
+    for name in ("audio", "math", "motion", "noise", "perform", "phrasing", "response", "sources", "strings")
+}
+VIEWS = ("program", "graph", "nodes")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def rankings():
+    with (DOCS / "selection/comparison.csv").open(encoding="utf-8") as f:
+        return {r["representative"]: int(r["rank"]) for r in csv.DictReader(f) if int(r["rank"]) <= 50}
+
+
+@lru_cache(maxsize=1)
+def evaluations():
+    directory = DOCS / "evaluation"
+    if not directory.is_dir():
+        return {}, {}
+    summary = json.loads((directory / "summary.json").read_bytes())
+    snapshot = json.loads((directory / "snapshot.json").read_bytes())
+    return summary["models"], snapshot["instruments"]
+
+
+def validated(slug, program):
+    """Local graph edits must never inherit scores for a different instrument."""
+    results, checks = evaluations()
+    if slug not in results:
+        return None
+    net = program["instrument"]
+    # Same comparison as design.evaluate.snapshot, excluding only the promotion commit.
+    ref = {k: v for k, v in net["origin"].items() if k != "commit"}
+    frozen = {**program, "instrument": {**net, "origin": ref}}
+    return results[slug] if digest(canonical_json(frozen)) == checks[slug] else None
+
+
+def physical(source):
+    return "physical" in source["graph"].get("meta", {}).get("study", {}).get("tags", [])
+
+
+def wiring(graph, net):
+    """Trace compiler references back to socket IDs, even for unisons or shuffled nodes."""
+    owners = {id(node["params"]["system"]): node["id"] for node in graph["nodes"]
+              if "system" in node.get("params", {})}
+    links = [{k: node[k] for k in ("id", "type", "inputs") if k in node} for node in graph["nodes"]]
+    return {"nodes": links, "outputs": graph["outputs"],
+            "elements": [owners[id(system)] for system in net["systems"]]}
+
+
+def descriptor(item, program, raw, graph):
+    net = program["instrument"]
+    slug = item["slug"]
+    ref = net["origin"]
+    if (ref["slug"] != slug or item["licence"] != "MIT" or ref["status"] != "unmeasured"
+            or not re.fullmatch(r"[a-z0-9-]+", slug)):
+        raise ValueError("Unexpected instrument identity.")
+    response = net["response"]
+    validation = validated(slug, program)
+    row = {
+        "slug": slug, "name": item["name"], "rank": rankings().get(slug),
+        "family": net["family"], "action": net["actuator"]["kind"],
+        "ports": len(net["ports"]), "elements": len(net["systems"]),
+        "calibration": response.get("relation", "model"), "observations": len(response.get("ids", [])),
+        "assembly": ref["commit"], "sha256": digest(raw), "bytes": len(raw), "source": digest(graph),
+        "start": default_port(net), "nodes": len(item["graph"]["nodes"]),
+    }
+    if validation and validation["pairs"]:
+        compare = {"pairs": validation["pairs"], "pitch_cents": validation["pitch_cents"].get("median")}
+        for metric in ("bands_db", "level_db", "overlap"):
+            compare[metric] = {k: validation[metric][k]["median"] for k in ("base", "fit")}
+        row["validation"] = compare
+    return row
+
+
+class Programs:
+    """Cache gzip objects at build time. Retain only descriptors and digests in production."""
+
+    def __init__(self):
+        self.rows = {}
+        self.local = {}
+        self.directory = None
+        self.checks = {}
+
+    def add(self, item, graph, directory=None):
+        program = compile_program(item["graph"])
+        net = program["instrument"]
+        raw = canonical_json(program) + b"\n"
+        row = descriptor(item, program, raw, graph)
+        slug = row["slug"]
+        self.rows[slug] = row
+        topology = canonical_json(wiring(item["graph"], net)) + b"\n"
+        for view, data in (("program", raw), ("graph", graph), ("nodes", topology)):
+            key = slug + "." + view + ".json.gz"
+            body = gzip.compress(data, compresslevel=6, mtime=0)
+            self.checks[key] = digest(body)
+            if directory is None:
+                self.local[key] = body
+            else:
+                self.directory = directory / "instruments"
+                self.directory.mkdir(exist_ok=True)
+                with (self.directory / key).open("xb") as f:
+                    f.write(body)
+
+    def index(self):
+        rows = sorted(self.rows.values(), key=lambda r: (r["rank"] or 51, r["slug"]))
+        return {"revision": SOUNDS, "compiler": SPEC, "upstream": UPSTREAM, "instruments": rows}
+
+    def save(self, directory, revision):
+        manifest = {"build": revision, "checks": self.checks, **self.index()}
+        (directory / "instruments.json").write_bytes(canonical_json(manifest) + b"\n")
+
+    @classmethod
+    def open(cls, directory, revision, sources, origins):
+        self = cls()
+        info = json.loads((directory / "instruments.json").read_bytes())
+        self.directory = directory / "instruments"
+        self.checks = info["checks"]
+        self.rows = {row["slug"]: row for row in info["instruments"]}
+        expected = {r["slug"] for r in sources if physical(r)}
+        if (self.rows.keys() != expected or info["build"] != revision or self.directory.is_symlink()
+                or self.index() != {k: info[k] for k in self.index()}
+                or set(self.checks) != {f"{s}.{v}.json.gz" for s in expected for v in VIEWS}):
+            raise ValueError("Instrument index mismatch.")
+        for slug, row in self.rows.items():
+            if not re.fullmatch(r"[a-z0-9-]+", slug) or origins[slug] != row["source"]:
+                raise ValueError("Unexpected instrument source.")
+        return self
+
+    def read(self, slug, view, compressed):
+        if slug not in self.rows or view not in VIEWS:
+            raise ValueError("Unknown instrument or view.")
+        key = f"{slug}.{view}.json.gz"
+        if self.directory is None:
+            data = self.local[key]
+        else:
+            path = self.directory / key
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("Missing program.")
+            data = path.read_bytes()
+        if digest(data) != self.checks[key]:
+            raise ValueError("Unexpected instrument digest.")
+        return data if compressed else gzip.decompress(data)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Graph synthesis is the default. Only explicit comparisons request a recording.
 let context, active, worker, descriptor, quietUntil = 0;
-const recorded = row => catalog.excerpts && originOf(row) !== 'original';
+const recorded = row => catalog.excerpts && ['fsd','vsco'].includes(originOf(row));
 const fitted = row => row.graph.nodes?.some(n => n.type === 'resynthesize');
 function layerScale(key) {
   return layerTrim(source.graph,ui,key).scale;
@@ -209,13 +209,16 @@ async function preview(button, row, resolved, kind = 'graph') {
     context ??= new AudioContext();
     const compare = kind === 'assisted' || kind === 'original';
     const resume = context.resume();
-    const loading = row.graph.nodes || originOf(row) === 'original'
+    const loading = row.graph.nodes || isPhysical(row) || originOf(row) === 'original'
       ? row : get('/api/v1/complexes?slug='+encodeURIComponent(row.slug), signal);
     const [studyRow] = await Promise.all([loading, resume]);
     if (signal.aborted) return;
-    const rate = context.sampleRate;
+    const rate = isPhysical(row) ? Physical.rate : context.sampleRate;
     let channels, label;
-    if (fitted(studyRow) && kind === 'graph') {
+    if (isPhysical(row)) {
+      ({channels} = await Physical.previewSound(row,signal));
+      label = 'Physical model';
+    } else if (fitted(studyRow) && kind === 'graph') {
       const job = graphJob(studyRow, rate, resolved, button === ui.listen);
       ({channels} = await renderAudio(job, signal));
       label = 'Native graph';
@@ -264,7 +267,9 @@ async function preview(button, row, resolved, kind = 'graph') {
       }
     };
     button.removeAttribute('aria-busy');
-    node.start(Math.max(quietUntil, context.currentTime));
+    const start = Math.max(quietUntil,context.currentTime);
+    node.start(start);
+    if (button === ui.pPlay) Physical.playing(context,start,signal);
     session.node = node;
     session.gain = gain;
     if (ui.audition.contains(button)) {

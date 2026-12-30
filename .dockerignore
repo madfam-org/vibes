@@ -1,6 +1,7 @@
 **
 !server.py
 !library.py
+!instruments.py
 !offline.py
 !capture.py
 !check_fidelity.py
@@ -31,6 +32,17 @@ docs/**
 !projects/docs/sources.jsonl
 !projects/docs/importer/
 !projects/docs/importer/sources.py
+!projects/docs/instruments/
+!projects/docs/instruments/design/
+!projects/docs/instruments/design/__init__.py
+!projects/docs/instruments/design/catalogue.py
+!projects/docs/instruments/player/
+!projects/docs/instruments/player/*.mjs
+!projects/docs/instruments/selection/
+!projects/docs/instruments/selection/comparison.csv
+!projects/docs/instruments/evaluation/
+!projects/docs/instruments/evaluation/summary.json
+!projects/docs/instruments/evaluation/snapshot.json
 !projects/docs/licences/
 !projects/docs/licences/*.txt
 !LICENSE

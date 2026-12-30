@@ -49,7 +49,7 @@ jobs:
           {
             "name": "vibes",
             "dockerfile": "Dockerfile",
-            "paths": "projects Dockerfile server.py library.py offline.py stage.py capture.py excerpts.py excerpts.sha256 check_fidelity.py docs/fidelity.csv web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
+            "paths": "projects Dockerfile server.py library.py instruments.py offline.py stage.py capture.py excerpts.py excerpts.sha256 check_fidelity.py docs/fidelity.csv web notices requirements.txt vendor LICENSE NOTICE .dockerignore .gitmodules",
             "build_args": "VIBES_REVISION=${{ github.sha }}\nVIBES_COMPARISONS=${{ inputs.comparisons == 'fetch' && 'capture' || 'ghcr.io/madfam-org/vibes/vibes@sha256:86f6197a2b1e6f06a9bd8eccb4aa6aae85615303851ca1cf09291b7009cd5217' }}"
           }
         ]

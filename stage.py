@@ -11,6 +11,7 @@ from hyperobjects_sound import bank_from_catalog, build_bank, iter_catalog
 
 from check_fidelity import read_results
 from excerpts import Excerpts, digest
+from instruments import PLAYER, physical
 from library import Library
 from offline import template as offline_player
 
@@ -45,11 +46,13 @@ def check_measurement(row, source, graph_hash):
 
 
 def check(prepare_release: Path | None = None):
-    for path in (PACK / "NOTICE.md", PACK.parents[1] / "CERN-OHL-W-2.0.txt",
+    for path in (*PLAYER.values(), PACK / "NOTICE.md", PACK.parents[1] / "CERN-OHL-W-2.0.txt",
                  ROOT / "vendor/spec/LICENSE", ROOT / "NOTICE", ROOT / "LICENSE",
                  ROOT / "notices/amarante-OFL.txt", ROOT / "notices/figtree-OFL.txt",
                  ROOT / "web/index.html", ROOT / "web/style.css", ROOT / "web/app.js",
                  ROOT / "web/landing.html", ROOT / "web/landing.css", ROOT / "web/preview.js",
+                 ROOT / "web/physical.js", ROOT / "web/physical-worker.mjs", ROOT / "web/physical.css",
+                 ROOT / "web/physical-plots.js", ROOT / "web/physical-nodes.js",
                  ROOT / "web/collection.js", ROOT / "web/collection.css",
                  ROOT / "web/graph-files.js", ROOT / "web/frames.js", ROOT / "web/frames.css",
                  ROOT / "web/listen.js", ROOT / "web/listen-worker.js", ROOT / "web/spectral.js",
@@ -85,10 +88,11 @@ def check(prepare_release: Path | None = None):
             if source["excitation"]["role"] != "probe":
                 selected.append(source)
             if stream is not None:
-                origin = digest((COMMONS / slug / "sound.graph.json").read_bytes())
+                graph = (COMMONS / slug / "sound.graph.json").read_bytes()
+                origin = digest(graph)
                 if meta.get("provenance"):
                     check_measurement(scores.pop(slug, None), source, origin)
-                library.add(source, stream, graph_digest=origin)
+                library.add(source, stream, graph_digest=origin, graph_bytes=graph if physical(source) else None)
             count += 1
     if scores:
         raise ValueError("Measurements include studies absent from the fitted graphs.")
