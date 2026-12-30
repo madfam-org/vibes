@@ -158,10 +158,23 @@ if (process.env.VIBES_TEST_RELEASE) {
     assert.deepEqual(instruments.filter(i=>i.rank).map(i=>i.rank),Array.from({length:50},(_,i)=>i+1));
     const portable = portableWorker();
     const replays = instruments.filter(row => row.validation?.replay);
-    assert.deepEqual(replays.map(row => row.slug).sort(),['glockenspiel','marimba','vibraphone','xylophone']);
-    assert.equal(replays.reduce((n,row) => n+row.validation.pairs,0),24);
-    assert.equal(replays.reduce((n,row) => n+row.development.matched,0),109);
+    const bars = replays.filter(row => row.development);
+    const residual = replays.filter(row => !row.development);
+    assert.deepEqual(bars.map(row => row.slug).sort(),['glockenspiel','marimba','vibraphone','xylophone']);
+    assert.deepEqual(residual.map(row => row.slug).sort(),[
+      'bassoon','classical-guitar','electric-guitar','flute','horn','recorder','saxophone','trombone','tuba',
+    ]);
+    assert.equal(bars.reduce((n,row) => n+row.validation.pairs,0),24);
+    assert.equal(bars.reduce((n,row) => n+row.development.matched,0),109);
+    assert.equal(residual.reduce((n,row) => n+row.validation.pairs,0),142);
+    assert.equal(residual.reduce((n,row) => n+row.evidence.omission.matched,0),600);
+    assert.equal(residual.reduce((n,row) => n+row.evidence.omission.update.improved,0),583);
     assert.equal(instruments.filter(row => row.development).length,4);
+    const contacts = instruments.flatMap(row => Object.values(row.evidence?.positions ?? {}));
+    assert.equal(contacts.length,729);
+    for (const [key,count] of Object.entries({omitted:2193,reserved:547,exploratory:72,strikes:121,longer:112})) {
+      assert.equal(contacts.reduce((total,entry) => total+(entry[key]?.count ?? 0),0),count);
+    }
     assert.equal(instruments.reduce((n,row) => n+(row.validation?.pairs || 0),0),547);
     let positions = 0, winds = 0, notes = 0;
     for (const row of instruments) {

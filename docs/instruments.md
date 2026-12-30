@@ -81,7 +81,7 @@ comparison offline when you choose the WAV again.
 
 ### What the readings mean
 
-The [recording kit](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench)
+The [recording kit](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench)
 uses the same comparison grid. The lab compares the stereo mean of the
 current three-second **preview** with the isolated take. The take uses
 its first 11 seconds at most. A strong side signal relative to the stereo
@@ -165,7 +165,7 @@ centre sample of the first window to reach 90% of that maximum. **Show
 cycles** keeps that instant. Change the time by one sample using the arrow
 keys on **Time**. No recording is required.
 
-The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench/observations)
+The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/observations)
 covers the oud, celesta, pan flute and reed organ. It uses separate, fixed
 conditions. It analyses the stereo mean or one channel after onset detection
 and looks for a peak over at most 1.4 seconds. The lab view follows your own
@@ -174,7 +174,7 @@ The pan flute and reed organ examples informed the choice of rise times.
 Level errors fell on those recordings while some spectral measures worsened.
 No new fitting or independent accuracy claim follows from this exercise.
 
-To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench)
+To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench)
 using the exact zero-based port. Save takes locally, outside the checkout.
 Vibes requires no microphone for simulated playback.
 
@@ -185,24 +185,49 @@ A mesh is evidence of dimensions. It cannot establish how a particular
 built instrument sounds. Reference observations help estimate level and
 spectral response. No audio samples are embedded or fetched by this player.
 
-In the [reserved-set replay](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/evaluation),
+In the [reserved-set replay](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/evaluation),
 35 of the 50 selected designs and eight companions have matching
 examples. Across 478 pairs for the top 50, median spectral error
-changes from 13.45 to 9.60 dB and median level error from 8.15 to
-4.64 dB with calibration. The xylophone still has higher median
+changes from 13.45 to 9.35 dB and median level error from 8.15 to
+4.63 dB with calibration. The xylophone still has higher median
 spectral error with calibration. Reference coverage and playing range
 vary. Some references describe related instruments or components.
 
 The xylophone, marimba, vibraphone and glockenspiel reuse 24 cases
 that helped identify an issue in the mallet decay. Vibes marks these
-as rechecks. In a separate [development study](https://github.com/madfam-org/sound-hyperobjects/tree/ce2be81b60acb97ae90bb04c00e8508532a0cf8a/docs/instruments/bench/mallets),
+as rechecks. In a separate [development study](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/mallets),
 the team removed every strike of a pitch before fitting the remaining
 pitches. The resulting player lowered band error on 97 of 109 matched
 strikes. This study helped choose the correction. It cannot establish
 how the change carries over to new recordings.
 
-A model without a matched comparison has no score. All the designs
-remain unmeasured against their own physical specimens.
+A [separate test](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/strikes) compared the published decay
+settings on 146 additional CC0 strikes. Of 121 matched attacks, 88 had
+lower spectral error with the revision. All 12 bamboo marimba attacks
+had higher error. The 740 ms comparison covers 112 strikes, including
+three long enough from that marimba. The two windows overlap.
+
+[Grouped comparisons](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/transfer) cover 44 models.
+The fit leaves out a sounding pitch or identified take group, including
+other microphones on that take where labels identify them. Of 2,392
+cases, 2,193 have an exact position. The reduced fit lowers spectral
+error on 2,042 of those relative to the model alone. The latest player
+limits the extra noise after the attack for nine pitched models. Relative
+to the prior player it lowers spectral error on 583 of 600 development
+cases and on 138 of 142 [previously tested cases](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/transfer/residual).
+The latter are rechecks. Median level error rose from 4.202 to 4.203 dB
+in that group.
+
+Under **Calibration and evidence**, choose a position with comparisons.
+The main controls, URL, graph and links to Nuit One and Yantra4D follow
+that position. The measurements came from fixed test gestures. Changing
+the controls cannot change a published result. Use the private take tool
+for a comparison with a new recording.
+
+Of the 3,575 available positions, 729 have at least one comparison.
+The corresponding numbers for the top 50 are 576 of 2,716 positions
+on 38 designs. A position without a matched comparison has no score.
+All designs remain unmeasured against their own physical specimens.
 
 ## Reuse a study
 
@@ -271,6 +296,17 @@ work on the player. The optional `development` summary counts different
 recordings, with one pitch omitted at a time. `comparison` covers the
 separate exploratory sources. The build checks all nine browser modules
 against each report’s player hashes before publishing its scores.
+
+`evidence.positions` maps zero-based position numbers to measurements
+from each available study. Each entry contains a count and the medians
+`bands_db`, `level_db` and `overlap` for the tested response. Keep these
+sets distinct. `reserved` uses the current complete fit, `omitted` the
+reduced development fit and `exploratory` the additional instrument
+study. `strikes` and `longer` refer to the revised decay through 210 and
+740 ms respectively. A strike can appear in both. An absent key means
+no measurement. `evidence.omission` and `evidence.strikes` summarise
+the whole model. The build verifies the CSV digests, compiled program
+and graph before binding the evidence.
 
 Add `?slug=classical-guitar` for the program, `&view=graph` for the
 original graph, `&view=nodes` for its topology or `&view=player` for the

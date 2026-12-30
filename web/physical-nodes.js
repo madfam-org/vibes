@@ -191,12 +191,140 @@ const PhysicalNodes = (() => {
     return example;
   }
 
-  function evidence(row, player) {
+  function research(row, player) {
+    const {omission,strikes} = row.evidence ?? {};
+    ui.pResearch.replaceChildren();
+    function section(label, name, path) {
+      const details = document.createElement('details');
+      const link = element('a','',name);
+      link.href = player+'/docs/instruments/bench/'+path;
+      details.append(element('summary','',label),link);
+      ui.pResearch.append(details);
+      return (...nodes) => link.before(...nodes);
+    }
+    function results(stats, first, left, right) {
+      const table = document.createElement('table');
+      const head = table.createTHead().insertRow();
+      for (const label of ['Median',left,right]) {
+        const th = element('th','',label);
+        th.scope = 'col';
+        head.append(th);
+      }
+      const body = table.createTBody();
+      for (const [label,key] of [['Spectral error','bands_db'],['Level error','level_db'],['Overlap','overlap']]) {
+        const tr = body.insertRow();
+        const th = element('th','',label);
+        th.scope = 'row';
+        tr.append(th);
+        for (const tag of [first,'current']) {
+          tr.insertCell().textContent = key === 'overlap' ? stats[key][tag].toFixed(3) : stats[key][tag].toFixed(2)+' dB';
+        }
+      }
+      return table;
+    }
+    if (omission?.matched) {
+      const kind = omission.pitched ? 'pitch' : 'take group';
+      const add = section('Leaving out one '+kind+' at a time','See the development checks','transfer');
+      const {matched,observations,matched_groups:groups,improved,update} = omission;
+      const unit = omission.pitched ? groups === 1 ? 'pitch' : 'pitches' : 'take group'+(groups === 1 ? '' : 's');
+      add(element('p','',matched+' of '+observations+' calibration recordings matched a position. '+
+        'We left each '+kind+' out before testing it. Across '+groups+' '+unit+
+        ', refitting reduced spectral error on '+improved+' of '+matched+' recordings.'),
+        results(omission,'base','Model','Refitted'));
+      if (update.improved || update.worse) {
+        add(element('p','','We used these tests to adjust the balance of noise and vibration. '+
+          'With the same recordings left out, spectral error fell on '+update.improved+
+          ' of '+matched+' recordings compared with the previous player.'));
+      }
+    }
+    if (strikes) {
+      const add = section('Testing the decay on new recordings','See individual strikes and credits','strikes');
+      const {early,full,total,status} = strikes;
+      add(element('p','','We fixed the decay before analysing these '+total+' additional strikes. '+
+        'Both players used the same position and effort for each strike.'));
+      if (status['ambiguous-register'] || status.outside) {
+        const excluded = [];
+        if (status['ambiguous-register']) excluded.push(status['ambiguous-register']+' with an uncertain octave');
+        if (status.outside) excluded.push(status.outside+' outside the instrument’s range');
+        add(element('p','','We excluded '+excluded.join(' and ')+'.'));
+      }
+      if (early.pairs) {
+        const allWorse = !early.bands_db.improved && !early.bands_db.ties;
+        const source = row.slug === 'marimba' ? 'bamboo marimba strikes' : 'matched strikes';
+        const summary = allWorse ? 'rose for all '+early.pairs+' '+source :
+          'fell on '+early.bands_db.improved+' of '+early.pairs+' '+source;
+        add(element('p','','Through 210 ms, spectral error '+summary+'.'),
+          results(early,'previous','Earlier','Revised'));
+      } else {
+        add(element('p','','No strike met both the position and duration requirements.'));
+      }
+      if (full.pairs) {
+        const allWorse = !full.bands_db.improved && !full.bands_db.ties;
+        const selection = full.pairs < early.pairs ? 'Only '+full.pairs+' strikes lasted long enough for the 740 ms test. ' : '';
+        const result = allWorse ? 'Spectral error rose for all '+full.pairs+' through 740 ms.' :
+          'Through 740 ms, spectral error fell on '+full.bands_db.improved+' of '+full.pairs+' strikes.';
+        add(element('p','',selection+result),results(full,'previous','Earlier','Revised'));
+      }
+      if (early.disagreements) {
+        const n = early.disagreements;
+        add(element('p','','We kept '+n+' comparison'+(n === 1 ? '' : 's')+
+          ' where the strongest recorded frequency differs from the label by more than two semitones.'));
+      }
+    }
+  }
+
+  function positions(row, net) {
+    const keys = Object.keys(row.evidence?.positions ?? {}).map(Number).sort((a,b) => a-b);
+    ui.pWhere.hidden = !keys.length;
+    ui.pStep.hidden = keys.length < 2;
+    ui.pCompared.replaceChildren();
+    if (!keys.length) return;
+    ui.pCoverage.textContent = 'Positions with comparisons · '+keys.length+' of '+row.ports;
+    const placeholder = new Option('Choose a compared position','');
+    placeholder.disabled = true;
+    ui.pCompared.append(placeholder,...keys.map(i => new Option(net.ports[i].label.en,i)));
+  }
+
+  function positionEvidence(row, net, port) {
+    const scores = row.evidence?.positions?.[port];
+    ui.pCompared.value = scores ? String(port) : '';
+    ui.pContactScores.replaceChildren();
+    const label = net.ports[port].label.en;
+    if (!scores) {
+      ui.pHere.textContent = 'No recording was compared at '+label+'.';
+      return;
+    }
+    ui.pHere.textContent = label+' · Median results at the original test settings. These stay fixed as you play.';
+    const leftOut = row.evidence.omission?.pitched ? 'Pitch left out' : 'Take group left out';
+    const studies = [['reserved','Reserved'],['omitted',leftOut],['exploratory','Exploratory'],
+      ['strikes','First 210 ms'],['longer','First 740 ms']];
+    for (const [key,source] of studies) {
+      const record = scores[key];
+      if (!record) continue;
+      const heading = element('strong','',source+' · '+record.count+' recording'+(record.count === 1 ? '' : 's'));
+      const list = document.createElement('dl');
+      list.setAttribute('aria-label',heading.textContent);
+      for (const [name,field] of [['Spectral error','bands_db'],['Level error','level_db'],['Overlap','overlap']]) {
+        const pair = document.createElement('div');
+        const value = field === 'overlap' ? record[field].toFixed(3) : record[field].toFixed(2)+' dB';
+        pair.append(element('dt','',name),element('dd','',value));
+        list.append(pair);
+      }
+      ui.pContactScores.append(heading,list);
+    }
+    if (scores.strikes && scores.longer) {
+      ui.pContactScores.append(element('p','','The longer test reuses strikes from the shorter test. Only recordings long enough for each window are included.'));
+    }
+  }
+
+  function evidence(row, net, player) {
+    positions(row, net);
+    research(row, player);
     const relation = {direct:'the same kind of instrument',components:'individual components',related:'a related instrument'};
     const fitted = row.observations
       ? 'Calibration uses '+row.observations+' observations of '+(relation[row.calibration] || 'documented sources')+'.'
       : 'This instrument uses the physical model alone.';
-    ui.pFitNote.textContent = fitted+' The geometry describes a design. Measurements of a built specimen are still needed.';
+    ui.pFitNote.textContent = fitted+' The design still needs measurements from a physical build.';
     const v = row.validation;
     ui.pScores.replaceChildren();
     if (!v && row.comparison) return comparison(row.comparison,player);
@@ -205,17 +333,23 @@ const PhysicalNodes = (() => {
       return;
     }
     const cases = v.replay
-      ? 'We rechecked '+v.pairs+' recordings from the first test. The table compares this player with calibration off and on.'
+      ? 'We rechecked '+v.pairs+' recordings from the first test. The table compares the same player with calibration off and on.'
       : v.pairs+' held-out comparison'+(v.pairs === 1 ? '' : 's')+'. Results use fixed settings.';
     ui.pScores.append(element('p','',cases));
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
-    for (const text of ['Median','Model','Fitted']) head.append(element('th','',text));
+    for (const text of ['Median','Model','Fitted']) {
+      const th = element('th','',text);
+      th.scope = 'col';
+      head.append(th);
+    }
     const body = table.createTBody();
     for (const [name,metric,units] of [['Spectral error','bands_db',' dB'],['Level error','level_db',' dB'],['Overlap','overlap','']]) {
       const tr = body.insertRow();
-      tr.append(element('th','',name));
-      for (const variant of ['base','fit']) tr.insertCell().textContent = v[metric][variant].toFixed(2)+units;
+      const th = element('th','',name);
+      th.scope = 'row';
+      tr.append(th);
+      for (const variant of ['base','fit']) tr.insertCell().textContent = v[metric][variant].toFixed(units ? 2 : 3)+units;
     }
     const link = element('a','','Evaluation details');
     link.href = player+'/docs/instruments/evaluation';
@@ -226,9 +360,9 @@ const PhysicalNodes = (() => {
       const method = element('a','','How we tested the decay');
       method.href = player+'/docs/instruments/bench/mallets';
       ui.pScores.append(element('p','',
-        'We tested the revised decay against the previous player. Spectral error fell on '+
-        bands.improved+' of '+matched+' matched strikes. For each test we left that pitch out of calibration.'),method);
+        'Changing only the decay, we compared two players with calibration on. Spectral error fell on '+
+        bands.improved+' of '+matched+' matched strikes. Each pitch was left out of the fit.'),method);
     }
   }
-  return {setup, measurements, evidence};
+  return {setup, measurements, evidence, positionEvidence};
 })();

@@ -11,7 +11,7 @@ THESIS. A maker follows a change in physical length or reference frequency throu
 
 OWN-WORLD. Extend the corporate Garden Block system into a working instrument. The diagram uses rounded ink wires, a meadow background, lilac operators, a gold selection and a printed scale. Reuse Amarante and Figtree.
 
-STORY. Choose a sound or physical model. Inspect one excitation, follow its actual edges and read the frequency components. Freeze a response and follow its playing position to the assembly in Yantra4D. Take an entire tuned bank to Nuit.one without giving Vibes a musical transport.
+STORY. Choose a sound or physical model. Inspect one excitation, follow its actual edges and read the frequency components. Freeze a response, move between positions with recording comparisons and follow the selected position to the assembly in Yantra4D. Keep the measured reference separate from the current simulation. Take an entire tuned bank to Nuit.one without giving Vibes a musical transport.
 
 FIRST VIEWPORT. A narrow setup column beside a wide diagram. Selecting a node exposes its value. The waveform and spectrum use the full plot width. Physical models put the moving element directly under Play on a phone. A single study menu groups downloads.
 

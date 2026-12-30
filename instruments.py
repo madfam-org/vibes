@@ -11,9 +11,11 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import re
 from functools import lru_cache
 from pathlib import Path
+from statistics import median
 
 from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound.graph import compile_program
@@ -23,7 +25,7 @@ from projects.docs.instruments.design.catalogue import default_port
 # Keep solid packs, saved graph links and compiled programs on the same
 # release. The projects checkout supplies the compatible player and study.
 SOUNDS = "a1231129f0fd4460326e57551295d2ba4cad3a0b"
-PLAYER_REVISION = "ce2be81b60acb97ae90bb04c00e8508532a0cf8a"
+PLAYER_REVISION = "9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -69,6 +71,131 @@ def comparisons():
     if not player_matches(snapshot["method_sha256"]):
         return {}, {}
     return snapshot["summary"], snapshot["programs"]
+
+
+def checked_rows(path, expected):
+    data = path.read_bytes()
+    if digest(data) != expected:
+        raise ValueError(f"Changed measurements in {path.name}.")
+    return csv.DictReader(io.StringIO(data.decode("utf-8-sig")))
+
+
+METRICS = ("bands_db", "level_db", "overlap")
+
+
+def contact_totals(report, key):
+    return sum(c.get(key, {}).get("count", 0) for c in report["positions"].values())
+
+
+@lru_cache(maxsize=1)
+def position_evidence():
+    """Summarise exact contacts at build time. Keep each test population separate."""
+    reports, signatures, samples = {}, {}, {}
+
+    def add_models(models):
+        for slug, signature in models.items():
+            if signatures.setdefault(slug, signature) != signature:
+                raise ValueError("Studies refer to different programs.")
+            reports.setdefault(slug, {"positions": {}})
+
+    def record(slug, row, key, prefix=""):
+        port = int(row["port"])
+        if not 0 <= port < signatures[slug]["positions"]:
+            raise ValueError("Unrecognised comparison position.")
+        values = tuple(float(row[prefix + field]) for field in METRICS)
+        if not all(math.isfinite(v) and v >= 0 for v in values) or values[2] > 1:
+            raise ValueError("Invalid comparison result.")
+        samples.setdefault((slug, str(port), key), []).append(values)
+
+    bench = DOCS / "bench"
+    path = bench / "transfer/snapshot.json"
+    if path.is_file():
+        data = json.loads(path.read_bytes())
+        if player_matches(data["method_sha256"]):
+            add_models(data["programs"])
+            for slug, stats in data["models"].items():
+                omission = {k: stats[k] for k in ("observations", "matched", "matched_groups", "positions", "pitched")}
+                # Calibration off/on is a different comparison from the change of player.
+                if stats["matched"]:
+                    for metric in METRICS:
+                        score = stats[metric]
+                        omission[metric] = {"base": score["base"], "current": score["current"]}
+                    omission["improved"] = stats["bands_db"]["calibration"]["improved"]
+                    omission["update"] = stats["bands_db"]["update"]
+                reports[slug]["omission"] = omission
+            for row in checked_rows(path.with_name("folds.csv"), data["results_sha256"]):
+                if row["port"]:
+                    record(row["model"], row, "omitted", "current_")
+
+            review = DOCS / "evaluation/snapshot.json"
+            if review.is_file():
+                snapshot = json.loads(review.read_bytes())
+                if player_matches(snapshot["analysis"]):
+                    for row in checked_rows(review.with_name("pairs.csv"), snapshot["metrics"]):
+                        if row["fit"] == "1" and row["model"] in data["programs"]:
+                            record(row["model"], row, "reserved")
+
+    path = bench / "observations/snapshot.json"
+    if path.is_file():
+        data = json.loads(path.read_bytes())
+        if player_matches(data["method_sha256"]):
+            add_models(data["programs"])
+            for row in checked_rows(path.with_name("measurements.csv"), data["measurements_sha256"]):
+                if row["status"] == "compared":
+                    record(row["instrument"], row, "exploratory")
+
+    path = bench / "strikes/snapshot.json"
+    if path.is_file():
+        data = json.loads(path.read_bytes())
+        if player_matches(data["code"]):
+            add_models(data["programs"])
+            for slug, stats in data["instruments"].items():
+                reports[slug]["strikes"] = stats
+            for row in checked_rows(path.with_name("measurements.csv"), data["measurements_sha256"]):
+                if row["status"] == "matched":
+                    if row["current_early_bands_db"]:
+                        record(row["instrument"], row, "strikes", "current_early_")
+                    if row["current_full_bands_db"]:
+                        record(row["instrument"], row, "longer", "current_full_")
+
+    for (slug, port, key), observations in samples.items():
+        scores = {k: round(median(v), 6) for k, v in zip(METRICS, zip(*observations), strict=True)}
+        contacts = reports[slug]["positions"].setdefault(port, {})
+        contacts[key] = {"count": len(observations), **scores}
+
+    for report in reports.values():
+        if "omission" in report:
+            omission = report["omission"]
+            if (contact_totals(report, "omitted") != omission["matched"]
+                    or sum("omitted" in p for p in report["positions"].values()) != omission["positions"]):
+                raise ValueError("Wrong number of grouped comparisons.")
+        if "strikes" in report:
+            for tag, window in (("strikes", "early"), ("longer", "full")):
+                if contact_totals(report, tag) != report["strikes"][window]["pairs"]:
+                    raise ValueError("Wrong number of independent strikes.")
+    return reports, signatures
+
+
+def attach_evidence(row):
+    reports, models = position_evidence()
+    if not tested(row, models):
+        return
+    evidence = reports[row["slug"]]
+    reserved = contact_totals(evidence, "reserved")
+    if reserved:
+        # The reserved replay has its own commit-independent program fingerprint.
+        validation = row.get("validation")
+        if not validation:
+            positions = {p: {k: v for k, v in tests.items() if k != "reserved"}
+                         for p, tests in evidence["positions"].items()}
+            evidence = {**evidence, "positions": {p: v for p, v in positions.items() if v}}
+        elif validation["pairs"] != reserved:
+            raise ValueError("Wrong number of reserved comparisons.")
+        else:
+            update = evidence["omission"]["update"]
+            if update["improved"] or update["worse"]:
+                validation["replay"] = True
+    row["evidence"] = evidence
 
 
 @lru_cache(maxsize=1)
@@ -148,6 +275,7 @@ def descriptor(item, program, raw, graph):
     trials, signatures = comparisons()
     if slug in trials and tested(row, signatures):
         row["comparison"] = trials[slug]
+    attach_evidence(row)
     return row
 
 

@@ -285,6 +285,7 @@ function createPhysicalLab(source) {
     const position = Number(ui.pPort.value);
     if (session.port!==position) comparison.clear();
     session.port = position;
+    PhysicalNodes.positionEvidence(session.row, net, position);
     if (reset) {
       session.envelope = saved?.envelope === true;
       session.spectrum = saved?.spectrum === true;
@@ -402,6 +403,22 @@ function createPhysicalLab(source) {
       PhysicalSelection.update({port:ui.pPort.value});
       choosePort(false);
     };
+    ui.pCompared.onchange = () => {
+      if (ui.pCompared.value === '') return;
+      ui.pPort.value = ui.pCompared.value;
+      ui.pPort.onchange();
+    };
+    // Move through tested positions without reopening a long native menu.
+    function stepComparison(back) {
+      const options = [...ui.pCompared.options].filter(option => !option.disabled);
+      if (!options.length) return;
+      if (back) options.reverse();
+      const next = options.find(({value}) => back ? Number(value) < session.port : Number(value) > session.port);
+      ui.pCompared.value = (next ?? options[0]).value;
+      ui.pCompared.onchange();
+    }
+    ui.pBackTest.onclick = () => stepComparison(true);
+    ui.pNextTest.onclick = () => stepComparison(false);
     ui.pHz.oninput = () => update('direct');
     ui.pTune.oninput = () => update('slide');
     ui.pAir.onchange = rememberAir;
@@ -525,7 +542,7 @@ function createPhysicalLab(source) {
     }
     ui.tagline.textContent = row.ports+(row.ports === 1 ? ' position' : ' positions')+' · '+
       row.elements+(row.elements === 1 ? ' element' : ' elements')+' · Simulated';
-    ui.pExample = PhysicalNodes.evidence(row,index.upstream+'/tree/'+index.player_revision);
+    ui.pExample = PhysicalNodes.evidence(row,net,index.upstream+'/tree/'+index.player_revision);
     status();
     ui.physical.hidden = false;
     choosePort(true,saved);

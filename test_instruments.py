@@ -99,8 +99,74 @@ class ProgramsTest(unittest.TestCase):
                 self.assertEqual(row["validation"]["bands_db"]["fit"], 9.3362)
                 self.assertEqual(row["validation"]["pitch_cents"], 0.0146)
 
-    def test_changed_audio_module_invalidates_all_three_reports(self):
-        reports = (instruments.evaluations, instruments.comparisons, instruments.pitch_omissions)
+    def test_exact_position_coverage_and_separate_populations(self):
+        reports, signatures = instruments.position_evidence()
+        self.assertEqual(set(signatures), set(reports))
+        ranked = [row for slug, row in reports.items() if slug in instruments.rankings()]
+        for selection, models, contacts, expected in [
+            (reports.values(), 48, 729, [2193, 547, 72, 121, 112]),
+            (ranked, 38, 576, [1935, 478, 42, 24, 24]),
+        ]:
+            self.assertEqual(len(selection), models)
+            self.assertEqual(sum(len(r["positions"]) for r in selection), contacts)
+            keys = ["omitted", "reserved", "exploratory", "strikes", "longer"]
+            self.assertEqual([sum(instruments.contact_totals(r, k) for r in selection) for k in keys], expected)
+        for slug, row in reports.items():
+            for port, tests in row["positions"].items():
+                self.assertTrue(0 <= int(port) < signatures[slug]["positions"])
+                for scores in tests.values():
+                    self.assertGreater(scores["count"], 0)
+                    self.assertTrue(0 <= scores["overlap"] <= 1)
+                    self.assertGreaterEqual(min(scores["bands_db"], scores["level_db"]), 0)
+        guitar = reports["classical-guitar"]["positions"]
+        self.assertIn("0", guitar)
+        self.assertNotIn("4", guitar)
+        self.assertEqual(guitar["62"], {"reserved": {
+            "count": 1, "bands_db": 6.307905, "level_db": 2.211398, "overlap": 0.973584,
+        }})
+        hits = reports["marimba"]["strikes"]
+        self.assertEqual((hits["early"]["pairs"], hits["full"]["pairs"]), (12, 3))
+        self.assertEqual(hits["early"]["bands_db"]["improved"], 0)
+        lyre = reports["lyre"]
+        self.assertEqual((lyre["omission"]["matched"], lyre["omission"]["positions"]), (14, 1))
+        self.assertEqual(instruments.contact_totals(lyre, "reserved"), 0)
+
+    def test_stale_inputs_do_not_inherit_position_scores(self):
+        study = read_complex(GUITAR / "project.json")
+        graph = (GUITAR / "sound.graph.json").read_bytes()
+        program = compile_program(study["graph"])
+        raw = canonical_json(program) + b"\n"
+        for inputs in ((raw + b"\n", graph), (raw, graph + b"\n")):
+            self.assertNotIn("evidence", instruments.descriptor(study, program, *inputs))
+        with patch.object(instruments, "validated", return_value=None):
+            row = instruments.descriptor(study, program, raw, graph)
+            self.assertNotIn("62", row["evidence"]["positions"])
+            self.assertEqual(instruments.contact_totals(row["evidence"], "omitted"), 30)
+        row = instruments.descriptor(study, program, raw, graph)
+        self.assertEqual(instruments.contact_totals(row["evidence"], "reserved"), 8)
+        self.assertTrue(row["validation"]["replay"])
+
+    def test_evidence_requires_exact_files_and_valid_positions(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "bench" / "transfer"
+            home.mkdir(parents=True)
+            source = instruments.DOCS / "bench" / "transfer"
+            info = json.loads((source / "snapshot.json").read_bytes())
+            (home / "folds.csv").write_bytes(b"changed")
+            (home / "snapshot.json").write_text(json.dumps(info))
+            with patch.object(instruments, "DOCS", Path(tmp)):
+                instruments.position_evidence.cache_clear()
+                with self.assertRaisesRegex(ValueError, "Changed measurements"):
+                    instruments.position_evidence()
+                (home / "folds.csv").write_bytes((source / "folds.csv").read_bytes())
+                info["programs"]["classical-guitar"]["positions"] = 0
+                (home / "snapshot.json").write_text(json.dumps(info))
+                with self.assertRaisesRegex(ValueError, "Unrecognised comparison position"):
+                    instruments.position_evidence()
+
+    def test_changed_audio_module_invalidates_all_reports(self):
+        reports = (instruments.evaluations, instruments.comparisons, instruments.pitch_omissions,
+                   instruments.position_evidence)
         try:
             with TemporaryDirectory() as tmp:
                 noise = Path(tmp) / "noise.mjs"

@@ -51,6 +51,24 @@
 #physical .ends{gap:4px;margin-top:0}
 .p-range{margin-top:19px}
 .p-range output{white-space:nowrap;font-variant-numeric:tabular-nums}
+#pWhere{margin-top:14px}
+#pCoverage{display:block;margin:0 0 6px}
+#pBrowse{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center}
+#pCompared{min-width:0;flex:1 1 16rem;max-width:min(32rem,100%);min-height:44px;margin:0}
+#pStep{display:flex;gap:18px;align-items:center}
+#pStep button{min-height:44px;min-width:44px;text-decoration:underline;text-underline-offset:3px}
+#pStep button:hover{text-decoration-thickness:2px}
+#pEvidence #pHere{margin-top:8px}
+#pWhere h3{margin:20px 0 6px;font-family:inherit;font-size:1.05rem;line-height:1.4;font-weight:700}
+#pContactScores strong{display:block;border-top:1px solid #cdc6d0;padding-top:10px}
+#pContactScores dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;margin:7px 0 16px}
+#pContactScores dt{font-size:15px;line-height:1.4}
+#pContactScores dd{font-variant-numeric:tabular-nums;margin:3px 0 0;font-weight:700}
+@media(max-width:460px){
+  #pContactScores dl{grid-template-columns:1fr}
+  #pContactScores dl div{display:flex;justify-content:space-between;gap:10px}
+  #pContactScores dd{margin:0}
+}
 #pScores table{margin:4px 0 12px}
 #pScores button{min-height:44px;margin-right:16px}
 #pScores :is(th,td){white-space:normal}
@@ -102,6 +120,12 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
 #pEvidence{margin-top:0;border-top:0}
 #pEvidence summary{padding-block:17px}
 #pEvidence p{max-width:72ch;margin:4px 0 11px}
+#pResearch details{border-bottom:0;margin-top:8px}
+#pResearch summary{font-size:1rem;min-height:44px;padding-block:12px;color:var(--purple)}
+#pResearch a{display:inline-flex;align-items:center;min-height:44px}
+#pResearch table{margin:8px 0 12px}
+#pResearch :is(th,td){white-space:normal;font-variant-numeric:tabular-nums}
+#pResearch :is(th,td):first-child{text-align:left}
 @media(max-width:960px){
   #physical{display:block}
   #physical aside{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(128px,22%)}
