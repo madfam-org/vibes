@@ -71,6 +71,46 @@ guitar path at that position. Instrument totals include both paths.
 Changing effort leaves the published tests at their original settings.
 The saved lab, response and stereo WAV use your current controls.
 
+## Follow a moving hand
+
+[Open a one-second theremin sweep](https://vibes-lab.madfam.io/?port=33&effort=68&to=45&sweep=1000#theremin).
+Choose **Start position** and **End position** to set the antenna gaps,
+then set **Sweep duration** with the slider or type the exact number of
+milliseconds. A fixed position remains available. Reverse the two positions
+to move away from the antenna.
+
+Move **Time** to 500 ms on the linked example. **Pitch antenna** shows
+104.32 mm and 605.46 Hz. The hand moves through half of the distance at
+that instant. Frequency follows the modeled capacitance and the mixer.
+The six harmonics follow the changing beat frequency, phase and gain. The
+spectrum measures a window of sound, so a long window can span more than
+one pitch. The probe and partials report the drive at the selected time.
+Retuning scales both pitches while keeping the distances unchanged.
+
+Use **Play in Nuit One** to play and freeze the movement in Synesthesia.
+The two Yantra4D links open the start and end positions. The response
+includes the path under `settings.sweep` and the selected instant under
+`hand`. For each moving partial, `gain` gives the modeled amplitude at this
+instant, with the gate and mixer applied. `peak` preserves the underlying
+mode’s reference gain. The portable model carries the same path and works
+offline.
+
+Under **Save this study**, **Save hand path CSV** exports the native
+control points, including the start and arrival. The columns record the
+two position indices, time, hand clearance, fraction of distance traveled,
+frequency, period and accumulated drive cycles before mixer phase offsets.
+The player integrates frequency between adjacent points. The CSV rounds
+frequency, distance and cycles to seven decimal places and gives the
+period corresponding to the printed frequency. The same full-precision
+path drives every wave sample rate. Keep the response alongside the CSV for
+the graph, program and player revisions.
+
+A sweep link uses distinct zero-based positions `port` and `to` (0–60),
+an integer `sweep` duration (100–2,400 ms) and optional `shift` in cents
+(−1,200 to +1,200, up to six decimal places). For example, add
+`&shift=-31.766654` before `#theremin` to start the example at 432 Hz.
+An invalid path falls back to a fixed position.
+
 ## Isolate a reed register or oscillator
 
 Open the [reed organ](https://vibes-lab.madfam.io/?port=12&effort=68&register=main#reed-organ).
@@ -368,6 +408,14 @@ work on the player. The optional `development` summary counts different
 recordings, with one pitch omitted at a time. `comparison` covers the
 separate exploratory sources. The build checks all nine browser modules
 against each report’s player hashes before publishing its scores.
+
+The theremin's `moving_range` reports pitch coverage of six CC0 sound
+effects by realtheremin. The [source ledger and method](https://github.com/madfam-org/sound-hyperobjects/tree/1a475eced99221064198cec009243dee27c36592/docs/instruments/bench/aerial)
+describe 28 spans. Of 4,995 estimates, 4,703 fall in the modeled range,
+170 below and 122 above. In 1,175 windows the estimate differs from the
+dominant peak by over 50 cents. Treat these counts as descriptive. The
+recordings have no measured hand distances and supply neither calibration
+targets nor a reference score at any fixed position.
 
 `evidence.positions` maps zero-based position numbers to measurements
 from each available study. Each entry contains a count and the medians

@@ -231,10 +231,24 @@
     <div id="physical" hidden>
       <aside aria-label="Model controls">
         <label>Physical model<select id="pModel"></select></label>
-        <label>Playing position<select id="pPort"></select></label>
+        <label><span id="pPositionLabel">Playing position</span><select id="pPort"></select></label>
         <button type="button" id="pPlay" class="play" aria-pressed="false">Play model</button>
+        <div id="pSweepControl" hidden>
+          <label>End position<select id="pEnd"></select></label>
+          <div id="pTravel">
+            <label for="pSweep">Sweep duration</label>
+            <div class="p-duration">
+              <input id="pSweep" type="range" min="100" max="2400" step="1" value="1000" disabled>
+              <label class="value">
+                <input id="pDuration" type="number" inputmode="numeric" min="100" max="2400" step="1" placeholder="—" aria-label="Exact duration in milliseconds" disabled>
+                <span>ms</span>
+              </label>
+            </div>
+          </div>
+          <p id="pTravelHelp">Choose an end position to move the hand along the pitch field.</p>
+        </div>
         <div class="drive">
-          <label for="pHz">Drive frequency</label>
+          <label for="pHz" id="pFrequencyLabel">Drive frequency</label>
           <div class="value"><input type="number" id="pHz" step="any" inputmode="decimal" required>Hz</div>
           <input id="pTune" type="range" min="-1200" max="1200" value="0" aria-label="Shift in cents">
           <div class="ends"><span id="pLo"></span><output for="pTune" id="pOffset"></output><span id="pHi"></span></div>
@@ -290,6 +304,7 @@
           <a id="pGraph" download>Node graph</a>
           <a id="pProgram" download>Compiled program</a>
           <button id="pResponse" type="button">Save response</button>
+          <button id="pTrajectory" type="button" hidden>Save hand path CSV</button>
           <label>Wave sample rate<select id="pRate">
             <option value="48000">48 kHz</option>
             <option value="96000">96 kHz</option>
@@ -300,6 +315,7 @@
         <div class="p-links">
           <a id="pPerform" href="https://nuit.one/practice/synesthesia">Play in Nuit One</a>
           <a id="pInspect">View in Yantra4D</a>
+          <a id="pInspectEnd" hidden>End position in Yantra4D</a>
           <a id="pAssembly">Assembly source</a>
         </div>
       </aside>
@@ -309,6 +325,11 @@
           <div class="p-annotate"><strong id="pPart"></strong><select id="pElement" aria-label="Active element" hidden></select><span id="pLength"></span></div>
           <canvas id="pShape" aria-label="Signed mode shape at the selected instant"></canvas>
           <div class="p-annotate"><span id="pQuantity"></span><span id="pComponent"></span></div>
+          <div id="pPathView" hidden>
+            <div class="p-annotate"><strong>Pitch antenna</strong><output id="pGap" for="pFrame"></output></div>
+            <div id="pClearance" aria-hidden="true"><i></i><i></i><b></b></div>
+            <div class="ends"><span id="pFar"></span><span id="pNear"></span></div>
+          </div>
           <div id="pTime">
             <label for="pFrame">Time <output for="pFrame" id="pMoment"></output></label>
             <input id="pFrame" type="range" min="0" max="143999" value="2400" step="1">
@@ -363,7 +384,7 @@
           <summary>Model dimensions and partials</summary>
           <div id="pNumbers"></div>
           <table>
-            <thead><tr><th>Frequency (Hz)</th><th>Peak gain</th><th>Role</th></tr></thead>
+            <thead><tr><th>Frequency (Hz)</th><th id="pGainHeading">Peak gain</th><th>Role</th></tr></thead>
             <tbody id="pModes"></tbody>
           </table>
         </details>

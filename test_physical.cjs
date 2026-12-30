@@ -24,6 +24,54 @@ const [program,wiring,playerCode,takeCode] = programAndWiring;
 const port = 62;
 const settings = {rate:48000, seconds:0.25, velocity:0.68, calibration:1};
 
+test('an antenna path needs two distinct positions and a complete duration', () => {
+  const scope = {};
+  vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+  const read = (query,saved=null) => scope.handSweep(new URLSearchParams(query),0,61,saved);
+  const path = {to:60,ms:100};
+  assert.deepEqual({...read('port=0&to=60&sweep=100')},path);
+  assert.deepEqual({...read('port=0',path)},path);
+  assert.deepEqual({...read('port=0&to=33&sweep=2400',path)},{to:33,ms:2400});
+  assert.deepEqual({...scope.handSweep(new URLSearchParams('port=33&to=0&sweep=1375'),33,61)},{to:0,ms:1375});
+  for (const query of ['to=0&sweep=500','to=61&sweep=100','to=1','sweep=400',
+    'to=1&sweep=99','to=1&sweep=2401','to=1&sweep=100.2','to=1&to=2&sweep=1000',
+    'to=1&sweep=1000&sweep=1200','to=01&sweep=1000','sweep=0']) {
+    assert.equal(read('port=0&'+query,path),null);
+  }
+  assert.equal(read('to=1&sweep=100'),null);
+  assert.equal(read('port=1&to=2&sweep=300'),null);
+  assert.equal(read('port=0',{to:2,ms:10}),null);
+});
+
+test('restoring the catalogue preserves ambiguous drive fields for validation', () => {
+  const scope = {};
+  for (const name of ['collection','physical']) {
+    vm.runInNewContext(readFileSync(join(__dirname,'web/'+name+'.js'),'utf8'),scope);
+  }
+  for (const key of ['port','to','sweep','shift']) {
+    const params = new URLSearchParams('port=33&to=45&sweep=1000&shift=-12&q=ignored');
+    params.append(key,params.get(key));
+    const target = new URLSearchParams('q=antenna&to=1&node=previous');
+    scope.restoreDrive(params,target);
+    assert.equal(target.get('q'),'antenna');
+    assert.equal(target.has('node'),false);
+    assert.equal(target.getAll(key).length,2);
+    if (key==='shift') assert.equal(scope.pitchShift(target),null);
+    else assert.equal(scope.handSweep(target,33,61),null);
+  }
+});
+
+test('theremin pitch shift accepts bounded decimal cents without ambiguous values', () => {
+  const scope = {};
+  vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+  for (const n of [-1200,-31.766654,0,31.766654,1200]) {
+    assert.equal(scope.pitchShift(new URLSearchParams('shift='+n)),n);
+  }
+  for (const n of ['1200.1','-1201','-1e2','1.0020001','1&shift=2','Infinity','']) {
+    assert.equal(scope.pitchShift(new URLSearchParams('shift='+n)),null);
+  }
+});
+
 function controlledSolver(reuse = true) {
   const scope = {DOMException};
   vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
@@ -299,6 +347,40 @@ if (process.env.VIBES_TEST_RELEASE) {
         assert.equal(refs.length,row.comparison.comparisons);
         assert.ok(refs.every(ref => ref.page.startsWith('https://') && ref.licence === 'CC0-1.0'));
         assert.equal(row.comparison.window_ms,row.slug === 'mandolin' ? 210 : 740);
+      }
+      if (row.slug === 'theremin') {
+        const {sweepAt} = await import(root+'perform.mjs');
+        const {wav} = await import(root+'audio.mjs');
+        assert.equal(net.ports.length,61);
+        const scope = {};
+        vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+        assert.equal(scope.handPathCSV({voice:prepare(program,33,settings)}),null);
+        for (const [from,to,ms,rate] of [[33,45,1000,48000],[60,0,100,96000],[0,60,2400,192000]]) {
+          const control = {...settings,seconds:ms/1000+0.12,rate,sweep:{to,ms}};
+          const made = prepare(program,from,control);
+          const mid = sweepAt(made,ms/2000);
+          if (from===33) assert.ok(Math.abs(mid.hz-605.45925)<0.001);
+          assert.deepEqual(observer(made)(ms/2000).sweep,mid);
+          const csv = scope.handPathCSV({voice:made,api:{sweepAt}});
+          const rows = csv.trimEnd().split('\r\n').slice(1).map(line=>line.split(',').map(Number));
+          assert.equal(rows.length,Math.max(4,Math.ceil(2400/ms))*ms+1);
+          assert.deepEqual(rows[0].slice(0,5),[from,to,0,mid.fromMm,0]);
+          assert.deepEqual(rows.at(-1).slice(0,3),[from,to,ms]);
+          assert.ok(Math.abs(rows.at(-1)[3]-mid.toMm)<1e-10);
+          assert.equal(rows.at(-1)[4],1);
+          for (const [j,v] of rows.entries()) {
+            assert.ok(v.every(Number.isFinite));
+            assert.ok(Math.abs(v[5]*v[6]-1000)<1e-8);
+            if (j) assert.ok(v[2]>rows[j-1][2] && v[4]>rows[j-1][4] && v[7]>rows[j-1][7]);
+          }
+          const total = made.f0*(ms/1000+made.c.phrase.phase.at(-1));
+          assert.ok(Math.abs(total-rows.at(-1)[7])<1e-7);
+          assert.ok(Math.abs(sweepAt(made,ms/1000+0.1).hz-net.systems[to].hz)<0.00001);
+          const rendered = portable(program,from,control,true);
+          const engine = new Renderer(made);
+          const expected = wav(engine.read(engine.remaining),control.rate);
+          assert.deepEqual(Buffer.from(rendered.pcm),Buffer.from(expected));
+        }
       }
       if (row.slug === 'reed-organ') {
         assert.equal(net.ports.length,49);

@@ -35,7 +35,15 @@ docs/**
 !projects/docs/importer/sources.py
 !projects/docs/instruments/
 !projects/docs/instruments/bench/
+!projects/docs/instruments/bench/aerial/
+!projects/docs/instruments/bench/aerial/snapshot.json
+!projects/docs/instruments/bench/aerial/regions.csv
+!projects/docs/instruments/bench/aerial/sources.jsonl
 !projects/docs/instruments/bench/observations/
+!projects/docs/instruments/bench/aerial/
+!projects/docs/instruments/bench/aerial/snapshot.json
+!projects/docs/instruments/bench/aerial/regions.csv
+!projects/docs/instruments/bench/aerial/sources.jsonl
 !projects/docs/instruments/bench/observations/snapshot.json
 !projects/docs/instruments/bench/mallets/
 !projects/docs/instruments/bench/mallets/folds.json
