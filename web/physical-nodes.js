@@ -17,7 +17,7 @@ const PhysicalSelection = (() => {
     if (path.href !== location.href) history.replaceState(null,'',path);
   }
   function open(next) {
-    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,mix:null,register:null});
+    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,mix:null,register:null,to:null,sweep:null,shift:null});
     location.hash = next;
   }
   return {slug, read, update, open};
@@ -133,18 +133,27 @@ const PhysicalNodes = (() => {
     return follow;
   }
 
-  function measurements(take, index) {
+  function measurements(take, index, field) {
     const voice = take.voice;
     const sys = voice.net.systems[voice.ids[index]];
-    const rows = Object.entries(sys.attributes).map(([key,value]) => {
+    const instant = take.settings?.sweep && (field || take.observe(ui.pFrame.valueAsNumber/voice.c.rate));
+    const hand = instant?.sweep;
+    const attributes = hand ? {
+      current_gap_mm:hand.distanceMm,current_hz:hand.hz,distance_covered_percent:hand.progress*100,
+      start_gap_mm:hand.fromMm,end_gap_mm:hand.toMm,sweep_ms:hand.ms,
+      ...Object.fromEntries(Object.entries(sys.attributes).filter(([k]) => k !== 'distance_mm').map(([k,v]) => ['start_'+k,v])),
+    } : sys.attributes;
+    const rows = Object.entries(attributes).map(([key,value]) => {
       const p = element('p','','');
       p.append(element('span','',words(key)), element('strong','',readable(value)));
       return p;
     });
     ui.pNumbers.replaceChildren(...rows);
-    ui.pModes.replaceChildren(...voice.waves.map(wave => {
+    ui.pGainHeading.textContent = hand ? 'Current gain' : 'Peak gain';
+    ui.pModes.replaceChildren(...voice.waves.map((wave,i) => {
       const row = document.createElement('tr');
-      for (const value of [short(wave.hz),readable(wave.peak),words(wave.role || 'source')]) {
+      const gain = hand ? instant.levels[i] : wave.peak;
+      for (const value of [short(hand ? hand.hz*wave.harmonic : wave.hz),readable(gain),words(wave.role || 'source')]) {
         row.append(element('td','',value));
       }
       return row;
@@ -235,6 +244,17 @@ const PhysicalNodes = (() => {
         }
       }
       return table;
+    }
+    if (row.moving_range) {
+      const range = row.moving_range;
+      const add = section('Recorded theremin range','Method and CC0 credits','aerial');
+      add(element('p','',range.creator+' shared '+range.files+' CC0 sound effects with '+range.regions+
+        ' moving tones. We estimated pitch in 250 ms windows.'),
+        element('p','',range.in_range+' of '+range.windows+' estimates fell within this model’s range of '+
+          range.limits_hz.map(short).join(' to ')+' Hz. '+range.below+' fell below and '+range.above+' above.'),
+        element('p','', 'The strongest peak differed by more than half a semitone in '+
+          (range.windows-range.within_50c_of_peak)+' windows. The recordings have no hand measurements, '+
+          'so these counts describe pitch coverage alone.'));
     }
     if (omission?.matched) {
       const kind = omission.pitched ? 'pitch' : 'take group';
@@ -403,7 +423,9 @@ const PhysicalNodes = (() => {
     ui.pScores.replaceChildren();
     if (!v && row.comparison) return comparison(row.comparison,player);
     if (!v) {
-      ui.pScores.append(element('p','','No independent reference comparison is available for this model.'));
+      ui.pScores.append(element('p','',row.moving_range
+        ? 'The moving tones have no fixed-note comparisons. See the recorded range below.'
+        : 'No independent reference comparison is available for this model.'));
       return;
     }
     const cases = v.replay

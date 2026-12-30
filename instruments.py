@@ -25,7 +25,7 @@ from projects.docs.instruments.design.catalogue import default_port
 # Keep solid packs, saved graph links and compiled programs on the same
 # release. The projects checkout supplies the compatible player and study.
 SOUNDS = "92bd6e3c8fde603daa2d3503355d00079f51c599"
-PLAYER_REVISION = "816d12ee3a386fe73da7c501c1a325f87c3e358a"
+PLAYER_REVISION = "1a475eced99221064198cec009243dee27c36592"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -343,6 +343,32 @@ def wiring(graph, net):
             "elements": [owners[id(system)] for system in net["systems"]]}
 
 
+def moving_range(row):
+    """Account for moving effects without matching them to fixed positions."""
+    folder = DOCS / "bench/aerial"
+    if row["slug"] != "theremin" or not folder.is_dir():
+        return None
+    study = json.loads((folder / "snapshot.json").read_bytes())
+    if not tested(row, {"theremin": study["program"]}):
+        return None
+    ledger = (folder / "sources.jsonl").read_bytes()
+    if digest(ledger) != study["sources_sha256"]:
+        raise ValueError("Changed moving sound credits.")
+    credits = [json.loads(line) for line in ledger.splitlines()]
+    rows = list(checked_rows(folder / "regions.csv", study["regions_sha256"]))
+    ids = {r["id"] for r in rows}
+    if (len(ids) != len(credits) or ids != {c["id"] for c in credits}
+            or any(c["licence"] != "CC0-1.0" or c["creator"] != "realtheremin" for c in credits)):
+        raise ValueError("Missing or incompatible moving sound credit.")
+    counts = {key: sum(int(r[key]) for r in rows)
+              for key in ("windows", "below", "above", "within_50c_of_peak")}
+    counts.update(files=len(credits), regions=len(rows),
+                  in_range=counts["windows"] - counts["below"] - counts["above"])
+    if counts != study["summary"]:
+        raise ValueError("Changed pitch coverage.")
+    return {**counts, "limits_hz": study["limits_hz"], "creator": credits[0]["creator"]}
+
+
 def descriptor(item, program, raw, graph):
     net = program["instrument"]
     slug = item["slug"]
@@ -377,6 +403,8 @@ def descriptor(item, program, raw, graph):
     trials, signatures = comparisons()
     if slug in trials and tested(row, signatures):
         row["comparison"] = trials[slug]
+    if coverage := moving_range(row):
+        row["moving_range"] = coverage
     attach_evidence(row)
     return row
 

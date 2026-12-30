@@ -68,7 +68,7 @@ const PhysicalPlots = (() => {
     point(g,x(largest),y-p[largest]*scale,5);
   }
 
-  function pressure(take, frame) {
+  function pressure(take, frame, hz) {
     const {g,w,h} = plot(ui.pWave), y = h/2;
     line(g,0,y,w,y,'#bcb5bf');
     const channel = take.channels?.[0] || take.prefix;
@@ -78,7 +78,7 @@ const PhysicalPlots = (() => {
       return;
     }
     const {rate} = take.voice.c;
-    const span = Math.min(rate/10,Math.max(Math.round(rate*0.004),Math.round(rate*4/take.voice.f0)));
+    const span = Math.min(rate/10,Math.max(Math.round(rate*0.004),Math.round(rate*4/hz)));
     const centre = Math.max(span/2, Math.min(channel.length-1-span/2,frame));
     const start = centre-span/2, n = Math.max(2,w);
     const {mean,low,high,valid,peak} = take.api.trace(channel,centre,span,n);
@@ -166,7 +166,7 @@ const PhysicalPlots = (() => {
 
   function levels(take, field) {
     const {g,w,h} = plot(ui.pBands);
-    const waves = take.voice.waves;
+    const waves = field.sweep ? take.voice.waves.map(w => ({hz:field.sweep.hz*w.harmonic})) : take.voice.waves;
     const lo = Math.min(20,...waves.map(m => m.hz)), hi = Math.max(20000,...waves.map(m => m.hz));
     const x = hz => 3+(w-6)*Math.log(hz/lo)/Math.log(hi/lo);
     let strong = -1, loudest = 0;
@@ -186,7 +186,7 @@ const PhysicalPlots = (() => {
 
   // The marker reads the Hann-windowed waveform itself. Peaks in a struck
   // string or a breath can land somewhere other than the drive frequency.
-  function spectrum(take, frame) {
+  function spectrum(take, frame, drive) {
     const {g,w,h} = plot(ui.pBands);
     const ms = Number(ui.pWindow.value);
     const {low,high} = PhysicalSpectrum;
@@ -218,7 +218,7 @@ const PhysicalPlots = (() => {
       : short(cursor.hz)+' Hz · '+(cursor.dbfs === null || cursor.dbfs < -120 ? 'below −120' : cursor.dbfs.toFixed(2))+' dBFS';
     ui.pFindPeak.textContent = auto ? 'Hold peak' : 'Follow peak';
     ui.pFindPeak.disabled = auto && !peak;
-    ui.pAtDrive.disabled = take.voice.f0<low || take.voice.f0>high;
+    ui.pAtDrive.disabled = drive<low || drive>high;
     if (w<=41 || h<=12) return;
     const x = hz => 36+(w-41)*Math.log(hz/low)/Math.log(high/low);
     const y = db => h-5-(h-12)*Math.max(0,Math.min(1,1+(db ?? -120)/120));
@@ -261,10 +261,23 @@ const PhysicalPlots = (() => {
   function draw(take, frame, index) {
     const field = take.observe(frame/take.voice.c.rate);
     const span = field.span[index] || field.span[0];
+    const drive = field.sweep?.hz ?? take.voice.f0;
+    if (field.sweep) {
+      const {fromMm,toMm,distanceMm} = field.sweep;
+      const ports = take.voice.net.ports;
+      const far = ports[0].controls.distance_mm;
+      const range = far-ports[ports.length-1].controls.distance_mm;
+      ui.pGap.value = distanceMm.toFixed(2)+' mm · '+drive.toFixed(2)+' Hz';
+      const points = ui.pClearance.children;
+      [fromMm,toMm,distanceMm].forEach((mm,i) => {
+        points[i].style.left = 100*(far-mm)/range+'%';
+      });
+      if (ui.pValues.open) PhysicalNodes.measurements(take,index,field);
+    }
     shape(span);
     if (take.showEnvelope) levelCurve(take,frame);
-    else pressure(take, frame);
-    if (take.spectrum) spectrum(take,frame);
+    else pressure(take, frame, drive);
+    if (take.spectrum) spectrum(take,frame,drive);
     else {
       ui.pResponse.disabled = false;
       levels(take, field);
@@ -272,7 +285,7 @@ const PhysicalPlots = (() => {
     ui.pMoment.value = (frame*1000/take.voice.c.rate).toFixed(3)+' ms';
     ui.pFrame.setAttribute('aria-valuetext',ui.pMoment.value);
     ui.pQuantity.textContent = 'Relative '+span.quantity;
-    ui.pComponent.textContent = (span.modes === 1 ? '1 mode' : span.modes+' modes')+' · '+short(span.hz)+' Hz';
+    ui.pComponent.textContent = (span.modes === 1 ? '1 mode' : span.modes+' modes')+' · '+short(field.sweep?.hz ?? span.hz)+' Hz';
     ui.pLength.textContent = span.mm ? short(span.mm)+' mm'
       : span.kind === 'voltage' ? 'One electrical period' : 'Single cavity';
   }

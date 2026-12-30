@@ -59,6 +59,21 @@ class ProgramsTest(unittest.TestCase):
                 digest.update(hashlib.sha256((ROOT / "projects" / slug / filename).read_bytes()).digest())
         self.assertEqual(digest.hexdigest(), "fd5f58902e60f7205e3f158b1531196c5c28d7e3becb19b2a8b414b465c033b0")
 
+    def test_moving_range_is_bound_to_one_graph_without_creating_fixed_matches(self):
+        path = ROOT / "projects/theremin"
+        study = read_complex(path / "project.json")
+        program = compile_program(study["graph"])
+        graph = (path / "sound.graph.json").read_bytes()
+        row = instruments.descriptor(study, program, canonical_json(program) + b"\n", graph)
+        data = row["moving_range"]
+        self.assertEqual((data["files"], data["regions"], data["windows"]), (6, 28, 4995))
+        self.assertEqual((data["in_range"], data["below"], data["above"]), (4703, 170, 122))
+        self.assertEqual(row["observations"], 0)
+        self.assertNotIn("comparison", row)
+        self.assertNotIn("validation", row)
+        for key in ("source", "sha256", "slug"):
+            self.assertIsNone(instruments.moving_range({**row, key: "other"}))
+
     def test_exploratory_comparisons_are_separate_and_pinned(self):
         reports, hashes = instruments.comparisons()
         self.assertEqual(set(reports), {"oud", "celesta", "pan-flute", "reed-organ",

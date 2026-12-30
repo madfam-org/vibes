@@ -74,6 +74,51 @@ function physicalSolver(start, reuse) {
   return {warm,submit,idle:() => worker && !active};
 }
 
+// Only a complete pair can override a stored hand path. A saved sweep
+// can also be cleared explicitly in the offline file's fragment.
+function handSweep(params, from, count, saved) {
+  let sweep = saved;
+  if (params.has('to') || params.has('sweep')) {
+    if (['port','to','sweep'].some(key => params.getAll(key).length !== 1) ||
+        params.get('port') !== String(from) ||
+        !/^(0|[1-9][0-9]?)$/.test(params.get('to')) ||
+        !/^[1-9][0-9]{2,3}$/.test(params.get('sweep'))) return null;
+    sweep = {to:Number(params.get('to')),ms:Number(params.get('sweep'))};
+  }
+  const {to,ms} = sweep || {};
+  return Number.isInteger(to) && to >= 0 && to < count && to !== from &&
+    Number.isInteger(ms) && ms >= 100 && ms <= 2400 ? {to,ms} : null;
+}
+
+function pitchShift(params) {
+  if (params.getAll('shift').length !== 1) return null;
+  const value = params.get('shift');
+  return /^-?(?:0|[1-9][0-9]{0,3})(?:\.[0-9]{1,6})?$/.test(value) &&
+    Math.abs(Number(value)) <= 1200 ? Number(value) : null;
+}
+
+// Evaluate the player's own control points, independent of the selected WAV rate.
+// Both endpoints are included. Cycles measure the drive before mixer phase offsets.
+function handPathCSV({voice,api}) {
+  const phrase = voice.c.phrase;
+  if (!phrase?.field) return null;
+  const {controlHz} = phrase.field;
+  const rows = ['from_port,to_port,time_ms,distance_mm,travel_fraction,frequency_hz,period_ms,drive_cycles'];
+  let cycles = 0, previous = 0;
+  for (let i=0; i<phrase.rate.length; i++) {
+    const hand = api.sweepAt(voice,i/controlHz);
+    if (i) cycles += (previous+hand.hz)/(2*controlHz);
+    // Round only the exported values. Derive the period from the printed
+    // frequency so it stays reciprocal when a reader imports the CSV.
+    const hz = Number(hand.hz.toFixed(7));
+    rows.push([hand.from,hand.to,Number((1000*i/controlHz).toFixed(9)),
+      Number(hand.distanceMm.toFixed(7)),Number(hand.progress.toFixed(10)),
+      hz,Number((1000/hz).toFixed(12)),Number(cycles.toFixed(7))].join(','));
+    previous = hand.hz;
+  }
+  return rows.join('\r\n')+'\r\n';
+}
+
 // The lab studies one driven response. Live musical timing belongs to Nuit One.
 function createPhysicalLab(source) {
   const hzRate = 48000, seconds = 3;
@@ -182,7 +227,7 @@ function createPhysicalLab(source) {
     const start = performance.now();
     const frame = ui.pFrame.valueAsNumber, rate = take.settings.rate;
     const offset = frame >= seconds*rate-1 ? 0 : frame/rate;
-    const speed = Math.min(0.1,2/take.voice.f0);
+    const speed = Math.min(0.1,2/instantHz());
     animate(seconds,() => offset+(performance.now()-start)/1000*speed,() => true);
     ui.pCycle.setAttribute('aria-pressed','true');
     ui.pCycle.textContent = 'Freeze';
@@ -225,6 +270,11 @@ function createPhysicalLab(source) {
     return solve(program,meta.start,{rate:hzRate,seconds,velocity:0.68},signal);
   }
 
+  function instantHz() {
+    if (!take.settings.sweep) return take.voice.f0;
+    return take.api.sweepAt(take.voice,ui.pFrame.valueAsNumber/hzRate).hz;
+  }
+
   function response(settings) {
     const {row,port,index} = session;
     return {slug:row.slug, licence:'MIT', status:'simulated', graph_sha256:row.source,
@@ -249,6 +299,7 @@ function createPhysicalLab(source) {
     const point = {port,cents,node:ui.pNode.value,element:take.voice.ids[ui.pElement.selectedIndex],
       frame:ui.pFrame.valueAsNumber,effort:ui.pForce.valueAsNumber,
       calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value),
+      ...(take.settings.sweep ? {sweep:take.settings.sweep} : {}),
       ...(take.settings.airRiseMs ? {airRiseMs:take.settings.airRiseMs} : {}),
       ...(take.settings.technique === 'clean' ? {signal:'clean'} : {}),
       ...(take.settings.oscillatorMix != null ? {mix:ui.pMix.valueAsNumber} : {}),
@@ -340,6 +391,16 @@ function createPhysicalLab(source) {
     const position = Number(ui.pPort.value);
     if (session.port!==position) comparison.clear();
     session.port = position;
+    if (!ui.pSweepControl.hidden) {
+      const end = reset ? saved?.sweep?.to : ui.pEnd.value;
+      ui.pEnd.replaceChildren(new Option('Fixed pitch',''),...net.ports.map((p,i) => {
+        const option = new Option(p.label.en+' · '+short(net.systems[p.sources[0]].hz)+' Hz',i);
+        option.disabled = position === i;
+        return option;
+      }));
+      ui.pEnd.value = end != null && String(end) !== String(position) ? String(end) : '';
+      if (reset) ui.pSweep.value = saved?.sweep?.ms ?? 1000;
+    }
     if (reset) {
       ui.pPath.value = !ui.pSignalControl.hidden && saved?.signal === 'clean' ? 'clean' : 'main';
       ui.pMix.value = !ui.pMixControl.hidden && Number.isInteger(saved?.mix) &&
@@ -356,7 +417,9 @@ function createPhysicalLab(source) {
       ui.pFit.value = session.row.observations ? (saved?.calibration ?? 100) : 0;
       // A slow supply is nearly still at 50 ms. Open incoming wind links
       // at full drive. A saved cursor always wins, even on the first sample.
-      ui.pFrame.value = saved?.frame ?? Math.max(2400,Math.round(ui.pAir.valueAsNumber*hzRate/1000));
+      ui.pFrame.value = saved?.frame ?? (saved?.sweep
+        ? Math.round(saved.sweep.ms*hzRate/2000)
+        : Math.max(2400,Math.round(ui.pAir.valueAsNumber*hzRate/1000)));
       if (saved && [48000,96000,192000].includes(saved.rate)) ui.pRate.value = saved.rate;
     }
     PhysicalNodes.positionEvidence(session.row, net, position);
@@ -373,13 +436,27 @@ function createPhysicalLab(source) {
   }
 
   function carriesEffort() {
-    return !ui.pEffortSteps.hidden || !ui.pMixControl.hidden || !ui.pRankControl.hidden;
+    return !ui.pEffortSteps.hidden || !ui.pMixControl.hidden || !ui.pRankControl.hidden || !ui.pSweepControl.hidden;
+  }
+
+  function motionPath() {
+    return !ui.pSweepControl.hidden && ui.pEnd.value !== ''
+      ? {to:Number(ui.pEnd.value),ms:ui.pSweep.valueAsNumber} : null;
+  }
+
+  function handShift() {
+    return ui.pSweepControl.hidden ? 0 : Number(session.cents.toFixed(6));
   }
 
   function rememberDrive() {
+    const sweep = motionPath();
     // A saved model may start on clean amp or main reeds alone. Preserve
     // an explicit override when switching back to the original setting.
     PhysicalSelection.update({
+      ...(sweep ? {port:session.port} : {}),
+      shift:handShift() || (session.savedShift ? 0 : null),
+      to:sweep?.to ?? null,
+      sweep:sweep?.ms ?? (session.savedSweep ? 0 : null),
       air:ui.pAir.valueAsNumber || null,
       signal:ui.pPath.value === 'clean' ? 'clean' : session.savedClean ? 'main' : null,
       effort:carriesEffort() ? ui.pForce.value : null,
@@ -391,11 +468,33 @@ function createPhysicalLab(source) {
   function syncDrive() {
     const {row,port} = session;
     const ms = ui.pAirControl.hidden ? 0 : ui.pAir.valueAsNumber;
+    const sweep = motionPath();
+    ui.pSweep.disabled = ui.pDuration.disabled = !sweep;
+    ui.pDuration.value = sweep ? String(sweep.ms) : '';
+    ui.pTrajectory.hidden = ui.pPathView.hidden = ui.pInspectEnd.hidden = !sweep;
+    ui.pFrequencyLabel.textContent = sweep ? 'Start frequency' : 'Drive frequency';
+    if (sweep) {
+      const {ports,systems} = session.net;
+      const gap = i => ports[i].controls.distance_mm;
+      const end = systems[ports[sweep.to].sources[0]].hz*2**(session.cents/1200);
+      ui.pSweep.setAttribute('aria-valuetext',sweep.ms+' milliseconds');
+      ui.pTravelHelp.textContent = gap(port).toFixed(2)+' to '+gap(sweep.to).toFixed(2)+
+        ' mm from the rod. Holds at '+short(end)+' Hz.';
+      ui.pFar.textContent = short(gap(0))+' mm';
+      ui.pNear.textContent = short(gap(ports.length-1))+' mm';
+      ui.pInspectEnd.href = 'https://app.yantra4d.com/projects?instrument=theremin&port='+sweep.to;
+    } else {
+      ui.pSweep.removeAttribute('aria-valuetext');
+      ui.pTravelHelp.textContent = 'Choose an end position to move the hand along the pitch field.';
+      ui.pInspectEnd.removeAttribute('href');
+    }
     const query = (ms ? '&air='+ms : '')+
       (ui.pPath.value === 'clean' ? '&signal=clean' : '')+
       (carriesEffort() ? '&effort='+ui.pForce.value : '')+
       (ui.pRank.value === 'main' ? '&register=main' : '')+
-      (ui.pMixControl.hidden ? '' : '&mix='+ui.pMix.value);
+      (ui.pMixControl.hidden ? '' : '&mix='+ui.pMix.value)+
+      (sweep ? '&to='+sweep.to+'&sweep='+sweep.ms : '')+
+      (handShift() ? '&shift='+handShift() : '');
     if (!ui.pMixControl.hidden) {
       const mix = ui.pMix.valueAsNumber;
       ui.pBalance.value = mix === 0 ? 'Saw only' : mix === 100 ? 'Pulse only' : mix+'% pulse';
@@ -441,10 +540,10 @@ function createPhysicalLab(source) {
       ui.pSpectrum.setAttribute('aria-expanded','false');
       session.follow(true);
       report(Error('Choose a frequency between '+ui.pLo.textContent+' and '+ui.pHi.textContent+'.'));
-      for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = true;
+      for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pTrajectory,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = true;
       return;
     }
-    for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = false;
+    for (const el of [ui.pPlay,ui.pWav,ui.pCycle,ui.pResponse,ui.pTrajectory,ui.pElement,ui.pOffline,ui.pEnvelope,ui.pMark]) el.disabled = false;
     const cents = Number.isFinite(saved?.cents) ? saved.cents : exact ? 1200*Math.log2(ui.pHz.valueAsNumber/base)
       : (mode === 'control' ? session.cents : ui.pTune.valueAsNumber);
     session.cents = Math.max(-1200,Math.min(1200,cents));
@@ -457,13 +556,16 @@ function createPhysicalLab(source) {
     ui.pColour.value = ui.pFit.value+' / 100';
     for (const field of [ui.pForce,ui.pFit]) field.setAttribute('aria-valuetext',field.value+'%');
     const airRiseMs = syncDrive();
+    const sweep = motionPath();
     const settings = {rate:hzRate,seconds,cents:session.cents,...(airRiseMs ? {airRiseMs} : {}),
+      ...(sweep ? {sweep} : {}),
       ...(!ui.pSignalControl.hidden ? {technique:ui.pPath.value} : {}),
       ...(!ui.pMixControl.hidden ? {oscillatorMix:ui.pMix.valueAsNumber/100} : {}),
       ...(!ui.pRankControl.hidden ? {register:ui.pRank.value !== 'main'} : {}),
       velocity:ui.pForce.valueAsNumber/100,calibration:ui.pFit.valueAsNumber/100};
     const voice = api.prepare(program,port,settings);
     ui.pTakeTarget.textContent = [session.row.name.en,net.ports[port].label.en,short(voice.f0)+' Hz',
+      sweep ? 'to '+net.ports[sweep.to].label.en+' in '+sweep.ms+' ms' : '',
       ui.pForce.value+'% effort',ui.pSignalControl.hidden ? '' : ui.pPath.selectedOptions[0].text,
       ui.pMixControl.hidden ? '' : ui.pBalance.value,ui.pRankControl.hidden ? '' : ui.pRank.selectedOptions[0].text].filter(Boolean).join(' · ');
     const top = Math.max(0.000001,...voice.waves.map(w => w.peak));
@@ -514,8 +616,30 @@ function createPhysicalLab(source) {
     ui.pBackTest.onclick = () => stepComparison(true);
     ui.pNextTest.onclick = () => stepComparison(false);
     ui.pHz.oninput = () => update('direct');
+    ui.pHz.onchange = ui.pTune.onchange = () => {
+      if (!ui.pSweepControl.hidden && take) rememberDrive();
+    };
     ui.pTune.oninput = () => update('slide');
-    ui.pAir.onchange = ui.pForce.onchange = rememberDrive;
+    ui.pEnd.onchange = () => {
+      if (motionPath()) ui.pFrame.value = Math.round(ui.pSweep.valueAsNumber*hzRate/2000);
+      update('control');
+      rememberDrive();
+    };
+    ui.pSweep.oninput = () => update('control');
+    const exactDuration = (commit) => {
+      if (ui.pDuration.disabled) return;
+      const value = ui.pDuration.valueAsNumber;
+      if (!commit && (!Number.isFinite(value) || !ui.pDuration.validity.valid)) return;
+      // The range enforces the same 100–2400 ms bounds as the player.
+      if (Number.isFinite(value)) ui.pSweep.value = Math.round(value);
+      if (commit) ui.pDuration.value = ui.pSweep.value;
+      if (motionPath()?.ms !== take?.settings?.sweep?.ms) update('control');
+      rememberDrive();
+    };
+    ui.pDuration.oninput = () => exactDuration(false);
+    ui.pDuration.onblur = () => exactDuration(true);
+    ui.pDuration.onkeydown = event => { if (event.key === 'Enter') ui.pDuration.blur(); };
+    ui.pSweep.onchange = ui.pAir.onchange = ui.pForce.onchange = rememberDrive;
     ui.pMix.oninput = () => {
       PhysicalNodes.positionEvidence(session.row,session.net,session.port);
       update('control');
@@ -576,7 +700,7 @@ function createPhysicalLab(source) {
     };
     ui.pAtDrive.onclick = () => {
       if (!take) return;
-      ui.pProbe.value = Number(take.voice.f0.toFixed(5));
+      ui.pProbe.value = Number(instantHz().toFixed(5));
       redraw();
     };
     ui.pBands.onclick = event => {
@@ -592,11 +716,20 @@ function createPhysicalLab(source) {
       const name = [session.row.slug,session.port,take.slice.frame,take.slice.ms+'ms'].join('-');
       download(name+'.spectrum.csv',new Blob([PhysicalSpectrum.csv(take.slice)],{type:'text/csv;charset=utf-8'}));
     };
+    ui.pTrajectory.onclick = () => {
+      const path = take?.settings.sweep;
+      if (!path) return;
+      const name = [session.row.slug,session.port,path.to,path.ms+'ms'].join('-');
+      download(name+'.path.csv',new Blob([handPathCSV(take)],{type:'text/csv;charset=utf-8'}));
+    };
     ui.pResponse.onclick = () => {
       if (!take) return;
       const {voice,settings} = take;
-      const partials = voice.waves.map(({hz,peak,source,role}) => ({hz,peak,source,role}));
-      const result = {...response(settings),controls:voice.port,partials,
+      const instant = settings.sweep && take.observe(ui.pFrame.valueAsNumber/hzRate);
+      const hand = instant?.sweep;
+      const partials = voice.waves.map(({hz,peak,source,role,harmonic},i) =>
+        ({hz:hand ? hand.hz*harmonic : hz,peak,source,role,...(hand ? {gain:instant.levels[i]} : {})}));
+      const result = {...response(settings),controls:voice.port,partials,...(hand ? {hand} : {}),
         frame:ui.pFrame.valueAsNumber,element:voice.ids[ui.pElement.selectedIndex],
         ...(take.spectrum && take.slice ? {spectrum:PhysicalSpectrum.summary(take.slice,take.probe)} : {}),
         ...(take.showEnvelope ? {view:'envelope',rms_ms:5,channel:'left'} : {})};
@@ -660,6 +793,16 @@ function createPhysicalLab(source) {
         button.setAttribute('aria-label',button.textContent+' effort');
         button.title = i ? 'Firmer recorded effort' : 'Lighter recorded effort';
       });
+    }
+    ui.pSweepControl.hidden = row.slug !== 'theremin' || net.ports.length !== 61 ||
+      !net.ports.every(p => net.systems[p.sources[0]]?.law === 'heterodyne' && p.controls.distance_mm > 0);
+    ui.pPositionLabel.textContent = ui.pSweepControl.hidden ? 'Playing position' : 'Start position';
+    session.savedSweep = !ui.pSweepControl.hidden && !!saved?.sweep;
+    session.savedShift = !ui.pSweepControl.hidden && !!saved?.cents;
+    if (!ui.pSweepControl.hidden) {
+      const sweep = handSweep(params,Number(ui.pPort.value),net.ports.length,saved?.sweep);
+      const shift = pitchShift(params);
+      saved = {...saved,sweep,...(shift != null ? {cents:shift} : {})};
     }
     ui.pMixControl.hidden = row.slug !== 'synthesizer';
     ui.pRankControl.hidden = row.slug !== 'reed-organ' ||

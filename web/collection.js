@@ -160,6 +160,16 @@ function showCredit(row) {
   }
 }
 
+const driveFields = ['port','node','air','signal','effort','mix','register','to','sweep','shift'];
+
+// Restoring the search results must not turn an ambiguous sweep into a valid one.
+function restoreDrive(params, target) {
+  for (const key of driveFields) {
+    target.delete(key);
+    for (const value of params.getAll(key)) target.append(key,value);
+  }
+}
+
 let family, previous, lastLink, navigation = 0;
 async function openView() {
   stopPreview();
@@ -207,7 +217,7 @@ async function openView() {
       if (request === navigation) status(error.message + ' Return to the list to try again.');
     }
   } else {
-    if (['port','node','air','signal','effort','mix','register'].some(key => new URLSearchParams(location.search).has(key))) history.replaceState(null,'',ui.browse.href);
+    if (driveFields.some(key => new URLSearchParams(location.search).has(key))) history.replaceState(null,'',ui.browse.href);
     if (!ui.results.childElementCount) showResults();
     if (previous && lastLink?.isConnected) lastLink.focus();
     previous = null;
@@ -280,7 +290,7 @@ function collection() {
   showResults();
   if (hash) {
     const next = new URL(location.href);
-    for (const key of ['port','node','air','signal','effort','mix','register']) if (params.has(key)) next.searchParams.set(key,params.get(key));
+    restoreDrive(params,next.searchParams);
     next.hash = hash;
     history.replaceState(null,'',next);
   }

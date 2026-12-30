@@ -53,6 +53,8 @@ in one file of about 43 MB, or [choose a subset](docs/instruments.md#take-a-coll
 from a local checkout.
 See [physical instruments](docs/instruments.md) for download formats,
 calibration limits and the same-position links to Yantra4D and Nuit One.
+[Follow a theremin sweep](docs/instruments.md#follow-a-moving-hand) from
+the antenna model to a playable gesture in Synesthesia.
 
 ### Hear the graph and compare it with the original
 
