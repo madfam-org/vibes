@@ -22,7 +22,7 @@ from projects.docs.instruments.design.catalogue import default_port
 # Keep solid packs, saved graph links and compiled programs on the same
 # release. The projects checkout supplies the compatible player and study.
 SOUNDS = "a1231129f0fd4460326e57551295d2ba4cad3a0b"
-PLAYER_REVISION = "7da66de750e0444b64b50a3b1108647abb55ac7f"
+PLAYER_REVISION = "ce2be81b60acb97ae90bb04c00e8508532a0cf8a"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -31,10 +31,32 @@ PLAYER = {
     for name in ("audio", "math", "motion", "noise", "perform", "phrasing", "response", "sources", "strings")
 }
 VIEWS = ("program", "graph", "nodes")
+BAR_REPLAYS = frozenset({"glockenspiel", "marimba", "vibraphone", "xylophone"})
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def player_matches(hashes):
+    """All nine modules in the browser must match the player that made the report."""
+    return all(hashes.get("player/" + path.name) == digest(path.read_bytes()) for path in PLAYER.values())
+
+
+def tested(row, signatures):
+    expected = signatures.get(row["slug"], {})
+    return expected.get("program_sha256") == row["sha256"] and expected.get("graph_sha256") == row["source"]
+
+
+@lru_cache(maxsize=1)
+def pitch_omissions():
+    path = DOCS / "bench/mallets/folds.json"
+    if not path.is_file():
+        return {}, {}
+    report = json.loads(path.read_bytes())
+    if not player_matches(report["method_sha256"]):
+        return {}, {}
+    return report["summary"], report["models"]
 
 
 @lru_cache(maxsize=1)
@@ -43,6 +65,8 @@ def comparisons():
     if not directory.is_dir():
         return {}, {}
     snapshot = json.loads((directory / "snapshot.json").read_bytes())
+    if not player_matches(snapshot["method_sha256"]):
+        return {}, {}
     return snapshot["summary"], snapshot["programs"]
 
 
@@ -59,6 +83,8 @@ def evaluations():
         return {}, {}
     summary = json.loads((directory / "summary.json").read_bytes())
     snapshot = json.loads((directory / "snapshot.json").read_bytes())
+    if not player_matches(snapshot["analysis"]):
+        return {}, {}
     return summary["models"], snapshot["instruments"]
 
 
@@ -108,12 +134,18 @@ def descriptor(item, program, raw, graph):
         compare = {"pairs": validation["pairs"], "pitch_cents": validation["pitch_cents"].get("median")}
         for metric in ("bands_db", "level_db", "overlap"):
             compare[metric] = {k: validation[metric][k]["median"] for k in ("base", "fit")}
+        # These four groups were excluded from fitting. Their first results
+        # helped identify the decay issue, so label later runs as replays.
+        if slug in BAR_REPLAYS:
+            compare["replay"] = True
+            development, models = pitch_omissions()
+            if slug in development and tested(row, models):
+                row["development"] = development[slug]
         row["validation"] = compare
     # Exploratory notes were measured on different instruments and never
     # used for a fit. Only display them on the exact tested revision.
     trials, signatures = comparisons()
-    if (slug in trials and signatures[slug]["program_sha256"] == row["sha256"]
-            and signatures[slug]["graph_sha256"] == row["source"]):
+    if slug in trials and tested(row, signatures):
         row["comparison"] = trials[slug]
     return row
 

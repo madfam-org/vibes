@@ -157,6 +157,12 @@ if (process.env.VIBES_TEST_RELEASE) {
     assert.equal(new Set(instruments.map(i=>i.slug)).size,62);
     assert.deepEqual(instruments.filter(i=>i.rank).map(i=>i.rank),Array.from({length:50},(_,i)=>i+1));
     const portable = portableWorker();
+    const replays = instruments.filter(row => row.validation?.replay);
+    assert.deepEqual(replays.map(row => row.slug).sort(),['glockenspiel','marimba','vibraphone','xylophone']);
+    assert.equal(replays.reduce((n,row) => n+row.validation.pairs,0),24);
+    assert.equal(replays.reduce((n,row) => n+row.development.matched,0),109);
+    assert.equal(instruments.filter(row => row.development).length,4);
+    assert.equal(instruments.reduce((n,row) => n+(row.validation?.pairs || 0),0),547);
     let positions = 0, winds = 0, notes = 0;
     for (const row of instruments) {
       const read = type => gunzipSync(readFileSync(join(path,'instruments',row.slug+'.'+type+'.json.gz')));

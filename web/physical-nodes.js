@@ -191,7 +191,7 @@ const PhysicalNodes = (() => {
     return example;
   }
 
-  function evidence(row, root, player) {
+  function evidence(row, player) {
     const relation = {direct:'the same kind of instrument',components:'individual components',related:'a related instrument'};
     const fitted = row.observations
       ? 'Calibration uses '+row.observations+' observations of '+(relation[row.calibration] || 'documented sources')+'.'
@@ -204,7 +204,10 @@ const PhysicalNodes = (() => {
       ui.pScores.append(element('p','','No independent reference comparison is available for this model.'));
       return;
     }
-    ui.pScores.append(element('p','',v.pairs+' held-out comparisons. Medians below use the published controls, independent of the position and settings above.'));
+    const cases = v.replay
+      ? 'We rechecked '+v.pairs+' recordings from the first test. The table compares this player with calibration off and on.'
+      : v.pairs+' held-out comparison'+(v.pairs === 1 ? '' : 's')+'. Results use fixed settings.';
+    ui.pScores.append(element('p','',cases));
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
     for (const text of ['Median','Model','Fitted']) head.append(element('th','',text));
@@ -215,9 +218,17 @@ const PhysicalNodes = (() => {
       for (const variant of ['base','fit']) tr.insertCell().textContent = v[metric][variant].toFixed(2)+units;
     }
     const link = element('a','','Evaluation details');
-    link.href = root+'/docs/instruments/evaluation';
+    link.href = player+'/docs/instruments/evaluation';
     ui.pScores.append(table,element('p','','Lower errors and higher overlap indicate a closer match. '+
       (v.pitch_cents == null ? '' : 'Median absolute pitch error was '+v.pitch_cents.toFixed(2)+' cents.')),link);
+    if (v.replay && row.development) {
+      const {bands_db:bands,matched} = row.development;
+      const method = element('a','','How we tested the decay');
+      method.href = player+'/docs/instruments/bench/mallets';
+      ui.pScores.append(element('p','',
+        'We tested the revised decay against the previous player. Spectral error fell on '+
+        bands.improved+' of '+matched+' matched strikes. For each test we left that pitch out of calibration.'),method);
+    }
   }
   return {setup, measurements, evidence};
 })();

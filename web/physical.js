@@ -463,7 +463,7 @@ function createPhysicalLab(source) {
     }
     ui.tagline.textContent = row.ports+(row.ports === 1 ? ' position' : ' positions')+' · '+
       row.elements+(row.elements === 1 ? ' element' : ' elements')+' · Simulated';
-    ui.pExample = PhysicalNodes.evidence(row,root,index.upstream+'/tree/'+index.player_revision);
+    ui.pExample = PhysicalNodes.evidence(row,index.upstream+'/tree/'+index.player_revision);
     status();
     ui.physical.hidden = false;
     choosePort(true,saved);
