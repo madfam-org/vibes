@@ -184,13 +184,91 @@ const PhysicalPlots = (() => {
     ui.pWaves.textContent = waves.length+' partials';
   }
 
+  // The marker reads the Hann-windowed waveform itself. Peaks in a struck
+  // string or a breath can land somewhere other than the drive frequency.
+  function spectrum(take, frame) {
+    const {g,w,h} = plot(ui.pBands);
+    const ms = Number(ui.pWindow.value);
+    const {low,high} = PhysicalSpectrum;
+    ui.pWaves.textContent = 'dBFS · '+ms+' ms';
+    ui.pLow.textContent = low+' Hz';
+    ui.pHigh.textContent = high/1000+' kHz';
+    if (!take.channels) {
+      ui.pStrongest.textContent = 'Rendering…';
+      ui.pRange.textContent = ui.pLevel.textContent = '';
+      ui.pResponse.disabled = ui.pBins.disabled = true;
+      ui.pFindPeak.disabled = ui.pAtDrive.disabled = true;
+      return;
+    }
+    const rate = take.settings.rate;
+    if (take.slice?.frame !== frame || take.slice.ms !== ms) {
+      take.slice = PhysicalSpectrum.analyse(take.channels[0],frame,ms,rate);
+    }
+    const slice = take.slice;
+    const {first,length,amplitudes,step,peak} = slice;
+    const valid = ui.pProbe.validity.valid;
+    const auto = valid && ui.pProbe.value === '';
+    const cursor = !valid ? null : auto ? peak : PhysicalSpectrum.probe(slice,ui.pProbe.valueAsNumber);
+    take.probe = cursor;
+    ui.pResponse.disabled = ui.pBins.disabled = false;
+    ui.pProbe.setAttribute('aria-invalid',String(!valid));
+    ui.pRange.textContent = short(first*1000/rate)+' – '+short((first+length)*1000/rate)+' ms · 48 kHz';
+    ui.pStrongest.textContent = peak ? short(peak.hz)+' Hz peak' : 'No clear peak';
+    ui.pLevel.textContent = !valid ? 'Enter 20 to 20,000 Hz' : !cursor ? 'No peak above −120 dBFS'
+      : short(cursor.hz)+' Hz · '+(cursor.dbfs === null || cursor.dbfs < -120 ? 'below −120' : cursor.dbfs.toFixed(2))+' dBFS';
+    ui.pFindPeak.textContent = auto ? 'Hold peak' : 'Follow peak';
+    ui.pFindPeak.disabled = auto && !peak;
+    ui.pAtDrive.disabled = take.voice.f0<low || take.voice.f0>high;
+    if (w<=41 || h<=12) return;
+    const x = hz => 36+(w-41)*Math.log(hz/low)/Math.log(high/low);
+    const y = db => h-5-(h-12)*Math.max(0,Math.min(1,1+(db ?? -120)/120));
+    for (const hz of [100,1000,10000]) line(g,x(hz),0,x(hz),h,'#cdc6d0');
+    g.font = '500 13px Figtree,sans-serif';
+    g.textAlign = 'right';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#49414e';
+    for (const db of [-30,-60,-90]) {
+      line(g,32,y(db),w-5,y(db),'#e9def1');
+      g.fillText('−'+Math.abs(db),26,y(db));
+    }
+    // Retain the largest bin per horizontal pixel so high narrow peaks
+    // survive the logarithmic display. CSV export keeps every bin.
+    const path = new Path2D();
+    path.moveTo(x(low),y(null));
+    let column = -1, maximum = 0;
+    for (let i=Math.ceil(low/step); i<=Math.floor(high/step); ++i) {
+      const pixel = Math.round(x(i*step));
+      if (column !== pixel) {
+        if (column !== -1) path.lineTo(column,y(20*Math.log10(maximum)));
+        column = pixel;
+        maximum = 0;
+      }
+      maximum = Math.max(maximum,amplitudes[i]);
+    }
+    path.lineTo(column,y(20*Math.log10(maximum)));
+    path.lineTo(x(high),y(null));
+    g.strokeStyle = green;
+    g.lineWidth = 1.6;
+    g.stroke(path);
+    g.fillStyle = '#1b53221f';
+    g.fill(path);
+    if (cursor) {
+      line(g,x(cursor.hz),0,x(cursor.hz),h,ink);
+      point(g,x(cursor.hz),y(cursor.dbfs),4);
+    }
+  }
+
   function draw(take, frame, index) {
     const field = take.observe(frame/take.voice.c.rate);
     const span = field.span[index] || field.span[0];
     shape(span);
     if (take.showEnvelope) levelCurve(take,frame);
     else pressure(take, frame);
-    levels(take, field);
+    if (take.spectrum) spectrum(take,frame);
+    else {
+      ui.pResponse.disabled = false;
+      levels(take, field);
+    }
     ui.pMoment.value = (frame*1000/take.voice.c.rate).toFixed(3)+' ms';
     ui.pFrame.setAttribute('aria-valuetext',ui.pMoment.value);
     ui.pQuantity.textContent = 'Relative '+span.quantity;

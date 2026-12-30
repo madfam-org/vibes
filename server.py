@@ -39,6 +39,7 @@ STATIC = {
     "/lab-core.js": "text/javascript; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
     "/physical.js": "text/javascript; charset=utf-8",
+    "/physical-spectrum.js": "text/javascript; charset=utf-8",
     "/physical-plots.js": "text/javascript; charset=utf-8",
     "/physical-nodes.js": "text/javascript; charset=utf-8",
     "/physical-worker.mjs": "text/javascript; charset=utf-8",
