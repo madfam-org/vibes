@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import gzip
 import hashlib
+import io
 import json
 import re
 from functools import lru_cache
@@ -169,7 +170,12 @@ class Programs:
         topology = canonical_json(wiring(item["graph"], net)) + b"\n"
         for view, data in (("program", raw), ("graph", graph), ("nodes", topology)):
             key = slug + "." + view + ".json.gz"
-            body = gzip.compress(data, compresslevel=6, mtime=0)
+            # Avoid the platform-specific OS field emitted by gzip.compress
+            # with mtime=0 on Python 3.12. Portable digests cover the header.
+            stream = io.BytesIO()
+            with gzip.GzipFile(filename="", mode="wb", fileobj=stream, compresslevel=6, mtime=0) as file:
+                file.write(data)
+            body = stream.getvalue()
             self.checks[key] = digest(body)
             if directory is None:
                 self.local[key] = body

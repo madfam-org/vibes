@@ -27,6 +27,7 @@ const Physical = createPhysicalLab({
     return {...voice,...motion};
   },
   worker:() => new Worker('/physical-worker.mjs',{type:'module'}),
+  compare:() => new Worker('/take-worker.js'),
   async program(row,signal) {
     const response = await fetch(instrumentUrl(row.slug),{signal,redirect:'error'});
     if (!response.ok) throw Error('Unable to open the instrument program.');
