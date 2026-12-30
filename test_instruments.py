@@ -57,7 +57,7 @@ class ProgramsTest(unittest.TestCase):
             for filename in ("project.json", "sound.graph.json", "docs/README.md"):
                 digest.update((slug + "/" + filename + "\n").encode())
                 digest.update(hashlib.sha256((ROOT / "projects" / slug / filename).read_bytes()).digest())
-        self.assertEqual(digest.hexdigest(), "89e3fd0d3013ac6243a178c78cddaaf8d35fa5dad75e74e09251d3aa7bb4d7b1")
+        self.assertEqual(digest.hexdigest(), "fd5f58902e60f7205e3f158b1531196c5c28d7e3becb19b2a8b414b465c033b0")
 
     def test_exploratory_comparisons_are_separate_and_pinned(self):
         reports, hashes = instruments.comparisons()
@@ -130,6 +130,36 @@ class ProgramsTest(unittest.TestCase):
         lyre = reports["lyre"]
         self.assertEqual((lyre["omission"]["matched"], lyre["omission"]["positions"]), (14, 1))
         self.assertEqual(instruments.contact_totals(lyre, "reserved"), 0)
+
+    def test_electric_signal_paths_are_separate_and_bound_to_the_program(self):
+        root = ROOT / "projects/electric-guitar"
+        study = read_complex(root / "project.json")
+        graph = (root / "sound.graph.json").read_bytes()
+        program = compile_program(study["graph"])
+        raw = canonical_json(program) + b"\n"
+        live = instruments.descriptor(study, program, raw, graph)
+        report = live["evidence"]
+        paths = report["signals"]
+        self.assertEqual(set(paths), {"main", "clean"})
+        self.assertEqual(instruments.contact_totals(report, "omitted"), 180)
+        self.assertEqual(report["omission"]["update"]["improved"], 155)
+        self.assertEqual(report["omission"]["update"]["worse"], 25)
+        for entry in paths.values():
+            self.assertEqual(instruments.contact_totals(entry, "omitted"), 90)
+            self.assertGreater(instruments.contact_totals(entry, "reserved"), 0)
+        self.assertNotEqual(paths["main"], paths["clean"])
+        for port, summary in report["positions"].items():
+            for name, values in summary.items():
+                n = sum(entry["positions"].get(port, {}).get(name, {}).get("count", 0)
+                        for entry in paths.values())
+                self.assertEqual(n, values["count"])
+        # Losing the reserved fingerprint must also suppress the per-path table.
+        with patch.object(instruments, "validated", return_value=None):
+            stale = instruments.descriptor(study, program, raw, graph)["evidence"]
+            for entry in [stale, *stale["signals"].values()]:
+                self.assertEqual(instruments.contact_totals(entry, "reserved"), 0)
+        self.assertGreater(instruments.contact_totals(paths["clean"], "reserved"), 0)
+        self.assertNotIn("evidence", instruments.descriptor(study, program, raw, graph + b" "))
 
     def test_stale_inputs_do_not_inherit_position_scores(self):
         study = read_complex(GUITAR / "project.json")
@@ -237,6 +267,14 @@ class ProgramsTest(unittest.TestCase):
         for query in ("slug=../foo", "slug=finger-pluck", "slug=unknown"):
             self.assertEqual(call(self.app, query=query)[0]["status"], 404)
 
+    def test_portable_numbers_match_the_prepared_index(self):
+        raw = {"update": {"median_change": 0.0, "count": 2.0}, "label": "</script> · señal"}
+        staged = json.loads(canonical_json(raw))
+        encoded = portable._json(raw)
+        self.assertEqual(encoded, portable._json(staged))
+        self.assertNotIn("<", encoded)
+        self.assertEqual(json.loads(encoded), raw)
+
     def test_portable_download_retains_exact_views_and_no_external_assets(self):
         query = "slug=classical-guitar&view=player"
         head, page = call(self.app, query=query)
@@ -343,7 +381,12 @@ class ProgramsTest(unittest.TestCase):
             prepared = server.create_app(directory / "absent", prepared=directory)
             for query in ("", "view=collection", "slug=classical-guitar", "slug=classical-guitar&view=nodes",
                           "slug=classical-guitar&view=player"):
-                self.assertEqual(call(prepared, query=query), call(self.app, query=query))
+                with self.subTest(query=query):
+                    headers, payload = call(prepared, query=query)
+                    expected_headers, expected = call(self.app, query=query)
+                    self.assertEqual(headers, expected_headers)
+                    # Avoid a multi-megabyte tuple diff on a one-byte mismatch.
+                    self.assertEqual(payload, expected)
             (directory / "instruments/classical-guitar.program.json.gz").write_bytes(b"damaged")
             self.assertEqual(call(prepared, query="slug=classical-guitar")[0]["status"], 503)
             self.assertEqual(call(prepared, query="slug=classical-guitar&view=player")[0]["status"], 503)

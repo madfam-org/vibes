@@ -241,6 +241,18 @@
           <div class="p-range">
             <label for="pForce">Effort <output for="pForce" id="pEffort"></output></label>
             <input id="pForce" type="range" min="1" max="100" value="68">
+            <div id="pEffortSteps" role="group" aria-label="Recorded effort levels" hidden>
+              <button type="button" id="pLight"></button>
+              <button type="button" id="pFirm"></button>
+            </div>
+          </div>
+          <div class="p-range" id="pSignalControl" hidden>
+            <label for="pPath">Signal path</label>
+            <select id="pPath" aria-describedby="pSignalHelp">
+              <option value="main">Direct pickup</option>
+              <option value="clean">Clean amp</option>
+            </select>
+            <p id="pSignalHelp" hidden>Raise calibration to hear the signal path.</p>
           </div>
           <div class="p-range" id="pAirControl" hidden>
             <label for="pAir">Air rise <output for="pAir" id="pAirTime"></output></label>

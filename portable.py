@@ -6,11 +6,11 @@ import argparse
 import base64
 import hashlib
 import html
-import json
 import re
 from functools import lru_cache
 from pathlib import Path
 
+from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import read_complex
 
 from instruments import PLAYER, VIEWS, Programs, physical, rankings
@@ -23,7 +23,9 @@ def _hash(text):
 
 
 def _json(value):
-    return json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")).replace("<", "\\u003c")
+    # Programs.save writes canonical numbers. A fresh pack must embed the
+    # same bytes for integral observations (including a zero median change).
+    return canonical_json(value).decode("utf-8").replace("<", "\\u003c")
 
 
 def _between(text, left, right):

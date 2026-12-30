@@ -198,6 +198,7 @@ function createPhysicalLab(source) {
       frame:ui.pFrame.valueAsNumber,effort:ui.pForce.valueAsNumber,
       calibration:ui.pFit.valueAsNumber,rate:Number(ui.pRate.value),
       ...(take.settings.airRiseMs ? {airRiseMs:take.settings.airRiseMs} : {}),
+      ...(take.settings.technique === 'clean' ? {signal:'clean'} : {}),
       ...(take.spectrum ? {spectrum:true,windowMs:Number(ui.pWindow.value),
         probeHz:ui.pProbe.validity.valid && ui.pProbe.value ? ui.pProbe.valueAsNumber : null} : {}),
       ...(take.showEnvelope ? {envelope:true} : {})};
@@ -285,8 +286,8 @@ function createPhysicalLab(source) {
     const position = Number(ui.pPort.value);
     if (session.port!==position) comparison.clear();
     session.port = position;
-    PhysicalNodes.positionEvidence(session.row, net, position);
     if (reset) {
+      ui.pPath.value = !ui.pSignalControl.hidden && saved?.signal === 'clean' ? 'clean' : 'main';
       session.envelope = saved?.envelope === true;
       session.spectrum = saved?.spectrum === true;
       ui.pWindow.value = [32,96,320].includes(saved?.windowMs) ? saved.windowMs : 96;
@@ -301,6 +302,7 @@ function createPhysicalLab(source) {
       ui.pFrame.value = saved?.frame ?? Math.max(2400,Math.round(ui.pAir.valueAsNumber*hzRate/1000));
       if (saved && [48000,96000,192000].includes(saved.rate)) ui.pRate.value = saved.rate;
     }
+    PhysicalNodes.positionEvidence(session.row, net, position);
     const model = net.systems[net.ports[position].sources[0]];
     session.base = model.hz;
     const min = model.hz/2, max = model.hz*2;
@@ -310,17 +312,31 @@ function createPhysicalLab(source) {
     ui.pHi.textContent = short(max)+' Hz';
     ui.pInspect.href = 'https://app.yantra4d.com/projects?instrument='+session.row.slug+'&port='+position;
     update('port',saved);
-    rememberAir();
+    rememberDrive();
   }
 
-  function rememberAir() {
-    PhysicalSelection.update({air:ui.pAir.valueAsNumber || null});
+  function rememberDrive() {
+    // A saved single-model lab may start on the clean path. Keep an explicit
+    // override in its URL when the listener switches back to the pickup.
+    PhysicalSelection.update({
+      air:ui.pAir.valueAsNumber || null,
+      signal:ui.pPath.value === 'clean' ? 'clean' : session.savedClean ? 'main' : null,
+      effort:ui.pEffortSteps.hidden ? null : ui.pForce.value,
+    });
   }
 
-  function syncAir() {
+  function syncDrive() {
     const {row,port} = session;
     const ms = ui.pAirControl.hidden ? 0 : ui.pAir.valueAsNumber;
-    const query = ms ? '&air='+ms : '';
+    const query = (ms ? '&air='+ms : '')+
+      (ui.pPath.value === 'clean' ? '&signal=clean' : '')+
+      (ui.pEffortSteps.hidden ? '' : '&effort='+ui.pForce.value);
+    ui.pSignalHelp.hidden = ui.pFit.valueAsNumber !== 0;
+    if (!ui.pEffortSteps.hidden) {
+      for (const button of [ui.pLight,ui.pFirm]) {
+        button.setAttribute('aria-pressed',String(button.value === ui.pForce.value));
+      }
+    }
     ui.pAirTime.value = ms+' ms';
     ui.pAir.setAttribute('aria-valuetext',ms ? ms+' milliseconds' : 'Immediate');
     if (ui.pExample) {
@@ -330,7 +346,7 @@ function createPhysicalLab(source) {
       ui.pExample.onclick = () => {
         ui.pAir.value = chosen;
         update('control');
-        rememberAir();
+        rememberDrive();
         ui.pAir.focus();
       };
     }
@@ -367,12 +383,13 @@ function createPhysicalLab(source) {
     ui.pEffort.value = ui.pForce.value+' / 100';
     ui.pColour.value = ui.pFit.value+' / 100';
     for (const field of [ui.pForce,ui.pFit]) field.setAttribute('aria-valuetext',field.value+'%');
-    const airRiseMs = syncAir();
+    const airRiseMs = syncDrive();
     const settings = {rate:hzRate,seconds,cents:session.cents,...(airRiseMs ? {airRiseMs} : {}),
+      ...(!ui.pSignalControl.hidden ? {technique:ui.pPath.value} : {}),
       velocity:ui.pForce.valueAsNumber/100,calibration:ui.pFit.valueAsNumber/100};
     const voice = api.prepare(program,port,settings);
     ui.pTakeTarget.textContent = [session.row.name.en,net.ports[port].label.en,short(voice.f0)+' Hz',
-      ui.pForce.value+'% effort'].join(' · ');
+      ui.pForce.value+'% effort',ui.pSignalControl.hidden ? '' : ui.pPath.selectedOptions[0].text].filter(Boolean).join(' · ');
     const top = Math.max(0.000001,...voice.waves.map(w => w.peak));
     take = {settings,program,port,voice,top,api,showEnvelope:session.envelope,spectrum:session.spectrum,
       observe:api.observer(voice),request:new AbortController()};
@@ -421,7 +438,19 @@ function createPhysicalLab(source) {
     ui.pNextTest.onclick = () => stepComparison(false);
     ui.pHz.oninput = () => update('direct');
     ui.pTune.oninput = () => update('slide');
-    ui.pAir.onchange = rememberAir;
+    ui.pAir.onchange = ui.pForce.onchange = rememberDrive;
+    ui.pPath.onchange = () => {
+      PhysicalNodes.positionEvidence(session.row,session.net,session.port);
+      update('control');
+      rememberDrive();
+    };
+    for (const button of [ui.pLight,ui.pFirm]) {
+      button.onclick = () => {
+        ui.pForce.value = button.value;
+        update('control');
+        rememberDrive();
+      };
+    }
     ui.pAir.oninput = ui.pForce.oninput = ui.pFit.oninput = () => update('control');
     ui.pElement.onchange = chooseElement;
     ui.pReset.onclick = () => choosePort(true);
@@ -535,7 +564,27 @@ function createPhysicalLab(source) {
     ui.pProgram.download = row.slug+'.program.json';
     ui.pFitControl.hidden = !row.observations;
     ui.pAirControl.hidden = !airActions.has(row.action);
-    const air = PhysicalSelection.read().get('air');
+    const params = PhysicalSelection.read();
+    const curves = net.response?.gestures ?? [];
+    const levels = curves.find(g => g.name === 'main')?.touch;
+    ui.pEffortSteps.hidden = levels?.length !== 2;
+    if (!ui.pEffortSteps.hidden) {
+      [ui.pLight,ui.pFirm].forEach((button,i) => {
+        button.value = Math.round(levels[i]*100);
+        button.textContent = button.value+'%';
+        button.setAttribute('aria-label',button.textContent+' effort');
+        button.title = i ? 'Firmer recorded effort' : 'Lighter recorded effort';
+      });
+      const effort = params.get('effort');
+      if (/^([1-9][0-9]?|100)$/.test(effort)) saved = {...saved,effort:Number(effort)};
+    }
+    ui.pSignalControl.hidden = row.slug !== 'electric-guitar' || !curves.some(g => g.name === 'clean');
+    session.savedClean = !ui.pSignalControl.hidden && saved?.signal === 'clean';
+    const path = params.get('signal');
+    if (!ui.pSignalControl.hidden && (path === 'main' || path === 'clean')) {
+      saved = {...saved,signal:path};
+    }
+    const air = params.get('air');
     if (!ui.pAirControl.hidden && /^(0|[1-9][0-9]{0,3})$/.test(air) &&
         Number(air) <= 2000 && Number(air)%10 === 0) {
       saved = {...saved,airRiseMs:Number(air)};
