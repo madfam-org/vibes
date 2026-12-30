@@ -23,7 +23,7 @@ from hyperobjects_sound.graph import SOUND_PACK
 
 from check_fidelity import read_results
 from excerpts import PREFIX, Excerpts
-from instruments import PLAYER, VIEWS, physical
+from instruments import PLAYER, PLAYER_REVISION, VIEWS, physical
 from library import FullCatalogue, Library
 from offline import template as offline_player
 from portable import Download
@@ -282,6 +282,7 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                     return send(200, archive, "text/html; charset=utf-8", [
                         ("Content-Disposition", 'attachment; filename="Vibes-Lab.html"'),
                         ("X-Vibes-Models", str(len(slugs))), ("X-Vibes-Bytes", str(archive.size)),
+                        ("X-Vibes-Player", PLAYER_REVISION),
                     ])
                 slug, view = params.get("slug"), params.get("view", "program")
                 if not slug or view not in (*VIEWS, "player"):
@@ -293,6 +294,7 @@ def create_app(root: Path, pack: Path | None = None, *, prepared: Path | None = 
                     return send(200, physical_player(programs, [slug]), "text/html; charset=utf-8", [
                         ("Content-Disposition", f'attachment; filename="{slug}.offline.html"'),
                         ("X-Vibes-Program", programs.rows[slug]["sha256"]),
+                        ("X-Vibes-Player", PLAYER_REVISION),
                     ])
                 compressed = _gzip(environ.get("HTTP_ACCEPT_ENCODING", ""))
                 headers = [("Vary", "Accept-Encoding")]

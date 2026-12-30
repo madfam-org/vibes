@@ -105,6 +105,65 @@ const PhysicalPlots = (() => {
     ui.pTo.textContent = ((start+span)*1000/rate).toFixed(1)+' ms';
   }
 
+  // A time-domain view of the rendered samples. Keep this separate from
+  // the published cross-instrument comparisons and the pressure control.
+  function envelope(channel,rate) {
+    const step = Math.max(1,Math.round(rate*0.005));
+    const rms = new Float64Array(Math.ceil(channel.length/step));
+    let top = 0;
+    for (let i=0; i<rms.length; i++) {
+      const start = i*step, end = Math.min(channel.length,start+step);
+      let sum = 0;
+      for (let j=start; j<end; j++) sum += channel[j]*channel[j];
+      rms[i] = Math.sqrt(sum/(end-start));
+      top = Math.max(top,rms[i]);
+    }
+    const first = top ? rms.findIndex(y => y >= 0.9*top) : -1;
+    const at = i => Math.floor((i*step+Math.min(channel.length,(i+1)*step))/2);
+    return {step,rms,top,at,mark:first < 0 ? null : at(first)};
+  }
+
+  function levelCurve(take,frame) {
+    const {g,w,h} = plot(ui.pWave);
+    const channel = take.channels?.[0];
+    if (!channel) {
+      ui.pPeak.textContent = 'Rendering…';
+      ui.pFrom.textContent = ui.pTo.textContent = ui.pSpan.textContent = '';
+      ui.pMark.hidden = true;
+      return;
+    }
+    const {rate} = take.voice.c;
+    const {rms,step,top,at,mark} = take.envelope ??= envelope(channel,rate);
+    const x = i => 5+(w-10)*i/Math.max(1,channel.length-1);
+    const y = a => h-6-(h-14)*a/(top || 1);
+    if (mark != null) {
+      line(g,5,y(top*0.9),w-5,y(top*0.9),'#bcb5bf');
+      const label = '90% at '+short(1000*mark/rate)+' ms';
+      if (ui.pMark.textContent !== label) {
+        ui.pMark.textContent = label;
+        ui.pMark.setAttribute('aria-label','Jump to '+label);
+      }
+    }
+    ui.pMark.hidden = mark == null;
+    const path = new Path2D();
+    for (let i=0; i<rms.length; i++) path.lineTo(x(at(i)),y(rms[i]));
+    g.strokeStyle = purple;
+    g.lineWidth = 1.8;
+    g.stroke(path);
+    path.lineTo(x(at(rms.length-1)),y(0));
+    path.lineTo(x(at(0)),y(0));
+    path.closePath();
+    g.fillStyle = '#58326f24';
+    g.fill(path);
+    const level = rms[Math.floor(frame/step)];
+    line(g,x(frame),0,x(frame),h,ink);
+    point(g,x(frame),y(level),4);
+    ui.pSpan.textContent = 'Left · 5 ms RMS';
+    ui.pPeak.textContent = level ? (20*Math.log10(level)).toFixed(1)+' dBFS RMS' : 'Silence';
+    ui.pFrom.textContent = '0 ms';
+    ui.pTo.textContent = short(channel.length*1000/rate)+' ms';
+  }
+
   function levels(take, field) {
     const {g,w,h} = plot(ui.pBands);
     const waves = take.voice.waves;
@@ -129,7 +188,8 @@ const PhysicalPlots = (() => {
     const field = take.observe(frame/take.voice.c.rate);
     const span = field.span[index] || field.span[0];
     shape(span);
-    pressure(take, frame);
+    if (take.showEnvelope) levelCurve(take,frame);
+    else pressure(take, frame);
     levels(take, field);
     ui.pMoment.value = (frame*1000/take.voice.c.rate).toFixed(3)+' ms';
     ui.pFrame.setAttribute('aria-valuetext',ui.pMoment.value);
@@ -199,5 +259,5 @@ const PhysicalPlots = (() => {
     group(before,true);
     group(after,false);
   }
-  return {draw, connections};
+  return {draw, connections, envelope};
 })();

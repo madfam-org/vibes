@@ -17,7 +17,7 @@ const PhysicalSelection = (() => {
     if (path.href !== location.href) history.replaceState(null,'',path);
   }
   function open(next) {
-    if (!local()) update({port:null,node:null});
+    if (!local()) update({port:null,node:null,air:null});
     location.hash = next;
   }
   return {slug, read, update, open};
@@ -151,7 +151,47 @@ const PhysicalNodes = (() => {
     }));
   }
 
-  function evidence(row, root) {
+  function comparison(study, root) {
+    const {median,alternate,comparisons,positions,pitch_review:review} = study;
+    const notes = comparisons+' recordings at '+positions+' positions. ';
+    ui.pScores.append(element('p','',notes+
+      (review ? review+' need a pitch check. ' : '')+
+      'These examples sit outside the held-out benchmark.'));
+    const table = document.createElement('table');
+    const head = table.createTHead().insertRow();
+    const labels = ['Median',alternate ? '0 ms' : 'Model'];
+    if (alternate) labels.push(alternate.rise_ms+' ms');
+    for (const text of labels) head.append(element('th','',text));
+    const body = table.createTBody();
+    for (const [name,key,unit] of [['Level error','level_db',' dB'],['Spectral error','bands_db',' dB'],
+      ['Overlap','overlap',''],['Time to 90%','model_t90_ms',' ms']]) {
+      const tr = body.insertRow();
+      const heading = element('th','',name);
+      heading.scope = 'row';
+      tr.append(heading);
+      for (const m of alternate ? [median,alternate.median] : [median]) {
+        const cell = tr.insertCell();
+        cell.className = 'measure';
+        cell.textContent = m[key].toFixed(unit === ' ms' ? 1 : unit ? 2 : 3)+unit;
+      }
+    }
+    ui.pScores.append(table,element('p','',
+      'The recordings took a median of '+median.source_t90_ms+' ms to reach 90% of peak level. '+
+      (alternate ? 'We used these takes to choose the slower rise. ' : '')+
+      'Lower errors and higher overlap indicate a closer match. These results use fixed settings.'));
+    let example;
+    if (alternate) {
+      example = element('button','','');
+      example.type = 'button';
+      ui.pScores.append(example);
+    }
+    const link = element('a','','Compare the sources');
+    link.href = root+'/docs/instruments/bench/observations';
+    ui.pScores.append(link);
+    return example;
+  }
+
+  function evidence(row, root, player) {
     const relation = {direct:'the same kind of instrument',components:'individual components',related:'a related instrument'};
     const fitted = row.observations
       ? 'Calibration uses '+row.observations+' observations of '+(relation[row.calibration] || 'documented sources')+'.'
@@ -159,6 +199,7 @@ const PhysicalNodes = (() => {
     ui.pFitNote.textContent = fitted+' The geometry describes a design. Measurements of a built specimen are still needed.';
     const v = row.validation;
     ui.pScores.replaceChildren();
+    if (!v && row.comparison) return comparison(row.comparison,player);
     if (!v) {
       ui.pScores.append(element('p','','No independent reference comparison is available for this model.'));
       return;

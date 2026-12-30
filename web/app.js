@@ -34,12 +34,13 @@ const Physical = createPhysicalLab({
   },
   nodes:(slug,signal) => get(instrumentUrl(slug,'nodes'),signal),
   files:row => ({program:instrumentUrl(row.slug),graph:instrumentUrl(row.slug,'graph')}),
-  async player(row,point,signal) {
+  async player(row,point,signal,playerRevision) {
     const res = await fetch(instrumentUrl(row.slug,'player'),{signal,redirect:'error'});
     if (!res.ok) throw Error('The offline lab could not be loaded. Save the graph and try again.');
     const page = await res.text();
     const slot = 'id="point">{}</script>';
-    if (!page.includes(slot) || res.headers.get('X-Vibes-Program') !== row.sha256) {
+    if (!page.includes(slot) || res.headers.get('X-Vibes-Program') !== row.sha256 ||
+        res.headers.get('X-Vibes-Player') !== playerRevision) {
       throw Error('This release has changed. Reload the lab before saving.');
     }
     // Keep the current controls local. The script hash covers code only.

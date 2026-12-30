@@ -240,6 +240,11 @@
             <label for="pForce">Effort <output for="pForce" id="pEffort"></output></label>
             <input id="pForce" type="range" min="1" max="100" value="68">
           </div>
+          <div class="p-range" id="pAirControl" hidden>
+            <label for="pAir">Air rise <output for="pAir" id="pAirTime"></output></label>
+            <input id="pAir" type="range" min="0" max="2000" step="10" value="0" aria-describedby="pAirHelp">
+            <div class="ends" id="pAirHelp"><span>Immediate</span> <span>2 s</span></div>
+          </div>
           <div class="p-range" id="pFitControl">
             <label for="pFit">Calibration <output for="pFit" id="pColour"></output></label>
             <input id="pFit" type="range" min="0" max="100" value="100">
@@ -281,9 +286,13 @@
         </div>
         <div class="plots">
           <figure>
-            <figcaption>Pressure wave <span id="pSpan"></span></figcaption>
+            <figcaption><strong id="pSignal">Pressure wave</strong> <span id="pSpan"></span></figcaption>
             <canvas id="pWave" aria-label="Left channel level over time"></canvas>
             <div class="ends"><span id="pFrom"></span><span id="pPeak"></span><span id="pTo"></span></div>
+            <div class="p-window">
+              <button id="pEnvelope" type="button" aria-controls="pWave">Show envelope</button>
+              <button id="pMark" type="button" aria-controls="pFrame" hidden></button>
+            </div>
           </figure>
           <figure>
             <figcaption>Partial levels <span id="pWaves"></span></figcaption>

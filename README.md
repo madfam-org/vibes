@@ -33,6 +33,9 @@ Choose [Physical models](https://vibes-lab.madfam.io/?source=physical) or
 open [string 4 at fret 2](https://vibes-lab.madfam.io/?port=62#classical-guitar).
 Change the drive in hertz or adjust the effort. Play the model, freeze its
 motion and step through the rendered pressure waveform with the time slider.
+Try [pan flute with a 400 ms air rise](https://vibes-lab.madfam.io/?port=0&air=400#pan-flute).
+Choose **Show envelope** to [follow the attack](docs/instruments.md#follow-the-attack)
+on any model, then jump to 90% and inspect individual cycles.
 Follow the graph edges from a vibrating element to its actuator and assembly.
 Under **Save this study**, choose **Save offline lab**. Reopen the downloaded
 HTML in a browser to continue at the same position, drive, node and frame.

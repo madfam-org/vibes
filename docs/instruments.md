@@ -35,7 +35,7 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    source. The node stays selected as you change the drive. Compare a driven
    element’s new frequency with the original, or follow a neighboring branch
    to distinguish sympathetic response from an inactive element. The browser
-   URL carries the playing position and node. Save the response file to
+   URL carries the playing position, node and any air rise. Save the response file to
    retain the drive settings. The graph stores a compact probe for compatibility with the
    frequency catalogue. The full program drives both preview and export.
 6. Open **Calibration and evidence**. Where available the two columns compare
@@ -43,8 +43,41 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    The comparison remains fixed when you move the controls. The calibration
    slider varies its influence on your own render.
 7. Use **Play in Nuit One** for musical performance. The link carries the
-   model and zero-based position. Laboratory drive and effort settings stay
+   model, zero-based position and air rise. Laboratory drive and effort settings stay
    in the lab. Synesthesia is part of the signed-in practice workflow.
+
+## Follow the attack
+
+Open [pan flute G4](https://vibes-lab.madfam.io/?port=0&air=400#pan-flute)
+or [reed organ C4](https://vibes-lab.madfam.io/?port=12&air=1400#reed-organ).
+**Air rise** changes the time it takes to supply full pressure on 19 wind
+and free-reed models. Use the slider for 0–2,000 ms in 10 ms steps. Zero
+gives the original attack. The bellows fill exponentially. Other air
+gestures follow a half cosine. A shared link starts the inspector at the
+end of the rise or 50 ms, whichever comes later. A saved study retains the
+exact cursor. During adjustments, the cursor stays still for comparisons.
+Listen at the same effort and position.
+
+**Show envelope** works on all 62 instruments. It uses successive 5 ms RMS
+windows of the rendered left channel, from the start of the three-second
+simulation. Each curve scales to its own maximum. Use the numeric dBFS RMS
+reading to compare levels. The button labelled **90% at …** goes to the
+centre sample of the first window to reach 90% of that maximum. **Show
+cycles** keeps that instant. Change the time by one sample using the arrow
+keys on **Time**. No recording is required.
+
+The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/7da66de750e0444b64b50a3b1108647abb55ac7f/docs/instruments/bench/observations)
+covers the oud, celesta, pan flute and reed organ. It uses separate, fixed
+conditions. It analyses the stereo mean or one channel after onset detection
+and looks for a peak over at most 1.4 seconds. The lab view follows your own
+settings and the rendered left channel. Its time can differ from that report.
+The pan flute and reed organ examples informed the choice of rise times.
+Level errors fell on those recordings while some spectral measures worsened.
+No new fitting or independent accuracy claim follows from this exercise.
+
+To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/7da66de750e0444b64b50a3b1108647abb55ac7f/docs/instruments/bench)
+using the exact zero-based port. Save takes locally, outside the checkout.
+Vibes requires no microphone for simulated playback.
 
 ## What the numbers mean
 
@@ -69,7 +102,7 @@ Open **Save this study** to choose what to keep.
 
 - **Save offline lab** makes an HTML file with the model, its graph and all
   playing positions. It opens at the same drive frequency, effort, calibration,
-  time sample, element, node and export rate. These controls stay in your browser.
+  air rise, time sample, signal view, element, node and export rate.
   Open the file in a current browser with JavaScript and gzip decompression
   enabled. Use **Play model** to listen. No recording or local server is needed.
 
@@ -78,7 +111,8 @@ Open **Save this study** to choose what to keep.
   uncompressed canonical JSON including the final newline. The same compiler
   output and MIT player modules are used by Nuit One. Pair files by digest.
 - **Save response** captures one drive, effort, contact, calibration, time
-  index and partial list. It names the source, program and assembly.
+  index and partial list. It names the source, program, player and assembly.
+  Air-driven gestures include any nonzero rise in `settings.airRiseMs`.
 - **Save 24-bit WAV** renders anew at 48, 96 or 192 kHz. It stores the
   settings, programme identity and source link in the WAV info chunk.
   A higher output rate changes sampling density. The physical model and
@@ -128,7 +162,10 @@ public solid commons commit. `start` is the zero-based preview position.
 Add `?slug=classical-guitar` for the program, `&view=graph` for the
 original graph, `&view=nodes` for its topology or `&view=player` for the
 offline HTML at the reference position. The download carries the program's
-digest in `X-Vibes-Program`. The web interface adds your controls locally.
+digest in `X-Vibes-Program` and solver revision in `X-Vibes-Player`.
+The web interface verifies both before adding the controls locally.
+The index separates `revision` (graph release, shared with the geometry packs)
+from `player_revision` (the compatible solver and experimental notes).
 
 Use `?view=collection` alone to request all physical models in one
 file. HEAD returns `X-Vibes-Models` and `X-Vibes-Bytes` without reading

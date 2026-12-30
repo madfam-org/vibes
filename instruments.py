@@ -19,7 +19,10 @@ from hyperobjects_sound.graph import compile_program
 
 from projects.docs.instruments.design.catalogue import default_port
 
+# Keep solid packs, saved graph links and compiled programs on the same
+# release. The projects checkout supplies the compatible player and study.
 SOUNDS = "a1231129f0fd4460326e57551295d2ba4cad3a0b"
+PLAYER_REVISION = "7da66de750e0444b64b50a3b1108647abb55ac7f"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -32,6 +35,15 @@ VIEWS = ("program", "graph", "nodes")
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def comparisons():
+    directory = DOCS / "bench/observations"
+    if not directory.is_dir():
+        return {}, {}
+    snapshot = json.loads((directory / "snapshot.json").read_bytes())
+    return snapshot["summary"], snapshot["programs"]
 
 
 @lru_cache(maxsize=1)
@@ -97,6 +109,12 @@ def descriptor(item, program, raw, graph):
         for metric in ("bands_db", "level_db", "overlap"):
             compare[metric] = {k: validation[metric][k]["median"] for k in ("base", "fit")}
         row["validation"] = compare
+    # Exploratory notes were measured on different instruments and never
+    # used for a fit. Only display them on the exact tested revision.
+    trials, signatures = comparisons()
+    if (slug in trials and signatures[slug]["program_sha256"] == row["sha256"]
+            and signatures[slug]["graph_sha256"] == row["source"]):
+        row["comparison"] = trials[slug]
     return row
 
 
@@ -131,7 +149,8 @@ class Programs:
 
     def index(self):
         rows = sorted(self.rows.values(), key=lambda r: (r["rank"] or 51, r["slug"]))
-        return {"revision": SOUNDS, "compiler": SPEC, "upstream": UPSTREAM, "instruments": rows}
+        return {"revision": SOUNDS, "player_revision": PLAYER_REVISION, "compiler": SPEC,
+                "upstream": UPSTREAM, "instruments": rows}
 
     def save(self, directory, revision):
         manifest = {"build": revision, "checks": self.checks, **self.index()}

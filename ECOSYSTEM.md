@@ -36,8 +36,10 @@ and zero-based position identify the same contact in three places.
   lets the player strike the string, freeze a gesture and inspect a cycle.
 
 The [program index](https://vibes-lab.madfam.io/api/v1/instruments)
-publishes the sound revision, compiler, solid revision and graph and
-program digests. All three consumers pin these identities. The geometry
+publishes the graph release, compiler, solid revision and graph and
+program digests. All three consumers pin these identities. Vibes and Nuit
+also pin the player revision separately, so a change in articulation can
+preserve exact geometry links and the original graph. The geometry
 is unmeasured. A held-out comparison describes the published model's
 response to recorded examples, with no claim about a particular specimen.
 
