@@ -159,16 +159,16 @@ if (process.env.VIBES_TEST_RELEASE) {
     const portable = portableWorker();
     const replays = instruments.filter(row => row.validation?.replay);
     const bars = replays.filter(row => row.development);
-    const residual = replays.filter(row => !row.development);
+    const revised = replays.filter(row => row.evidence.omission.update.improved || row.evidence.omission.update.worse);
     assert.deepEqual(bars.map(row => row.slug).sort(),['glockenspiel','marimba','vibraphone','xylophone']);
-    assert.deepEqual(residual.map(row => row.slug).sort(),[
-      'bassoon','classical-guitar','electric-guitar','flute','horn','recorder','saxophone','trombone','tuba',
-    ]);
+    assert.deepEqual(revised.map(row => row.slug).sort(),['bassoon','electric-guitar','harmonica','saxophone']);
+    assert.equal(replays.length,43);
+    assert.equal(replays.reduce((n,row) => n+row.validation.pairs,0),547);
     assert.equal(bars.reduce((n,row) => n+row.validation.pairs,0),24);
     assert.equal(bars.reduce((n,row) => n+row.development.matched,0),109);
-    assert.equal(residual.reduce((n,row) => n+row.validation.pairs,0),142);
-    assert.equal(residual.reduce((n,row) => n+row.evidence.omission.matched,0),600);
-    assert.equal(residual.reduce((n,row) => n+row.evidence.omission.update.improved,0),583);
+    assert.equal(revised.reduce((n,row) => n+row.evidence.omission.matched,0),281);
+    assert.equal(revised.reduce((n,row) => n+row.evidence.omission.update.improved,0),197);
+    assert.equal(revised.reduce((n,row) => n+row.evidence.omission.update.worse,0),32);
     assert.equal(instruments.filter(row => row.development).length,4);
     const contacts = instruments.flatMap(row => Object.values(row.evidence?.positions ?? {}));
     assert.equal(contacts.length,729);
@@ -184,6 +184,25 @@ if (process.env.VIBES_TEST_RELEASE) {
       assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256);
       const program = JSON.parse(bytes);
       const net = program.instrument;
+      const force = net.response?.gestures?.find(g => g.name === 'main')?.touch;
+      assert.equal(force?.length === 2,revised.includes(row),row.slug);
+      if (row.slug === 'electric-guitar') {
+        assert.deepEqual(force,[0.3,0.6]);
+        assert.deepEqual(Object.keys(row.evidence.signals).sort(),['clean','main']);
+        for (const velocity of force) {
+          const output = [];
+          for (const technique of ['main','clean']) {
+            const control = {...settings,velocity,technique};
+            const audible = portable(program,row.start,control).channels;
+            const sample = new Renderer(prepare(program,row.start,control)).read(4802);
+            for (const [i,lane] of sample.entries()) {
+              assert.deepEqual(Buffer.from(audible[i].buffer,0,lane.byteLength),Buffer.from(lane.buffer),technique);
+            }
+            output.push(Buffer.from(audible[0].buffer));
+          }
+          assert.ok(!output[0].equals(output[1]));
+        }
+      }
       const original = read('graph');
       assert.equal(createHash('sha256').update(original).digest('hex'),row.source);
       // The compiler's canonical JSON renders -0.0 as 0. Preserve the

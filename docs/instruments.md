@@ -35,7 +35,9 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    source. The node stays selected as you change the drive. Compare a driven
    element’s new frequency with the original, or follow a neighboring branch
    to distinguish sympathetic response from an inactive element. The browser
-   URL carries the playing position, node and any air rise. Save the response file to
+   URL carries the position, node and any air rise. On models with two
+   fitted efforts it also carries the effort and any clean amp selection.
+   Save the response file to
    retain the drive settings. The graph stores a compact probe for compatibility with the
    frequency catalogue. The full program drives both preview and export.
 6. Open **Calibration and evidence**. Where available the two columns compare
@@ -43,8 +45,31 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    The comparison remains fixed when you move the controls. The calibration
    slider varies its influence on your own render.
 7. Use **Play in Nuit One** for musical performance. The link carries the
-   model, zero-based position and air rise. Laboratory drive and effort settings stay
-   in the lab. Synesthesia is part of the signed-in practice workflow.
+   model, zero-based position and any air rise. For the four models below it
+   also carries the selected effort and signal path. Tuning, calibration and
+   local files stay in the lab. Synesthesia is part of signed-in practice.
+
+## Compare two playing strengths
+
+Open [electric guitar A3](https://vibes-lab.madfam.io/?port=48&effort=30#electric-guitar).
+Play it on the **Direct pickup**, then choose **Clean amp** and play again.
+Try both at **60%**. The effort buttons recall the two relative strengths
+in the fit. Values between them interpolate the response. You can still
+drive the string outside that interval. Set **Calibration** to zero and
+the two signal paths sound identical at the same effort. The clean path
+estimates the response of a processed signal from paired source files.
+It cannot predict the behaviour of an individual amplifier.
+
+The [bassoon](https://vibes-lab.madfam.io/?effort=28#bassoon),
+[harmonica](https://vibes-lab.madfam.io/?effort=27#harmonica) and
+[saxophone](https://vibes-lab.madfam.io/?effort=54#saxophone) also have two
+reference strengths. These are relative settings. They do not represent
+force or breath pressure in physical units.
+
+The **Calibration and evidence** section shows the results for the selected
+guitar path at that position. Instrument totals include both paths.
+Changing effort leaves the published tests at their original settings.
+The saved lab, response and stereo WAV use your current controls.
 
 ## Compare your own take
 
@@ -81,7 +106,7 @@ comparison offline when you choose the WAV again.
 
 ### What the readings mean
 
-The [recording kit](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench)
+The [recording kit](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench)
 uses the same comparison grid. The lab compares the stereo mean of the
 current three-second **preview** with the isolated take. The take uses
 its first 11 seconds at most. A strong side signal relative to the stereo
@@ -165,7 +190,7 @@ centre sample of the first window to reach 90% of that maximum. **Show
 cycles** keeps that instant. Change the time by one sample using the arrow
 keys on **Time**. No recording is required.
 
-The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/observations)
+The [exploratory comparison](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench/observations)
 covers the oud, celesta, pan flute and reed organ. It uses separate, fixed
 conditions. It analyses the stereo mean or one channel after onset detection
 and looks for a peak over at most 1.4 seconds. The lab view follows your own
@@ -174,7 +199,7 @@ The pan flute and reed organ examples informed the choice of rise times.
 Level errors fell on those recordings while some spectral measures worsened.
 No new fitting or independent accuracy claim follows from this exercise.
 
-To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench)
+To compare a physical specimen, [plan a private recording session](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench)
 using the exact zero-based port. Save takes locally, outside the checkout.
 Vibes requires no microphone for simulated playback.
 
@@ -185,36 +210,43 @@ A mesh is evidence of dimensions. It cannot establish how a particular
 built instrument sounds. Reference observations help estimate level and
 spectral response. No audio samples are embedded or fetched by this player.
 
-In the [reserved-set replay](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/evaluation),
+In the [reserved-set replay](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/evaluation),
 35 of the 50 selected designs and eight companions have matching
 examples. Across 478 pairs for the top 50, median spectral error
-changes from 13.45 to 9.35 dB and median level error from 8.15 to
-4.63 dB with calibration. The xylophone still has higher median
+changes from 13.45 to 9.16 dB and median level error from 8.15 to
+4.60 dB with calibration. The xylophone still has higher median
 spectral error with calibration. Reference coverage and playing range
 vary. Some references describe related instruments or components.
 
 The xylophone, marimba, vibraphone and glockenspiel reuse 24 cases
 that helped identify an issue in the mallet decay. Vibes marks these
-as rechecks. In a separate [development study](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/mallets),
+as rechecks. In a separate [development study](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench/mallets),
 the team removed every strike of a pitch before fitting the remaining
 pitches. The resulting player lowered band error on 97 of 109 matched
 strikes. This study helped choose the correction. It cannot establish
 how the change carries over to new recordings.
 
-A [separate test](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/strikes) compared the published decay
+A [separate test](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench/strikes) compared the published decay
 settings on 146 additional CC0 strikes. Of 121 matched attacks, 88 had
 lower spectral error with the revision. All 12 bamboo marimba attacks
 had higher error. The 740 ms comparison covers 112 strikes, including
 three long enough from that marimba. The two windows overlap.
 
-[Grouped comparisons](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/transfer) cover 44 models.
+[Grouped comparisons](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench/transfer) cover 44 models.
 The fit leaves out a sounding pitch or identified take group, including
 other microphones on that take where labels identify them. Of 2,392
 cases, 2,193 have an exact position. The reduced fit lowers spectral
-error on 2,042 of those relative to the model alone. The latest player
-limits the extra noise after the attack for nine pitched models. Relative
-to the prior player it lowers spectral error on 583 of 600 development
-cases and on 138 of 142 [previously tested cases](https://github.com/madfam-org/sound-hyperobjects/tree/9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd/docs/instruments/bench/transfer/residual).
+error on 2,054 of those relative to the model alone.
+
+The [two-effort study](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench/transfer/effort)
+compares four revised models with the previous release. Of 281 matched
+development cases, 197 had lower spectral error, 32 higher and 52 the
+same. For the 80 reserved comparisons those counts were 55, nine and
+16. The direct and clean guitar paths were omitted together at each
+pitch. The four reserved guitar regressions were all on firmer clean
+notes. The earlier adjustment to noise after the attack applies to nine
+pitched models. That adjustment lowered spectral error on 583 of 600
+development cases and on 138 of 142 [previously tested cases](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/bench/transfer/residual).
 The latter are rechecks. Median level error rose from 4.202 to 4.203 dB
 in that group.
 

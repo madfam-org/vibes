@@ -207,7 +207,7 @@ async function openView() {
       if (request === navigation) status(error.message + ' Return to the list to try again.');
     }
   } else {
-    if (['port','node','air'].some(key => new URLSearchParams(location.search).has(key))) history.replaceState(null,'',ui.browse.href);
+    if (['port','node','air','signal','effort'].some(key => new URLSearchParams(location.search).has(key))) history.replaceState(null,'',ui.browse.href);
     if (!ui.results.childElementCount) showResults();
     if (previous && lastLink?.isConnected) lastLink.focus();
     previous = null;
@@ -280,7 +280,7 @@ function collection() {
   showResults();
   if (hash) {
     const next = new URL(location.href);
-    for (const key of ['port','node','air']) if (params.has(key)) next.searchParams.set(key,params.get(key));
+    for (const key of ['port','node','air','signal','effort']) if (params.has(key)) next.searchParams.set(key,params.get(key));
     next.hash = hash;
     history.replaceState(null,'',next);
   }

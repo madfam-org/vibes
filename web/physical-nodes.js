@@ -17,7 +17,7 @@ const PhysicalSelection = (() => {
     if (path.href !== location.href) history.replaceState(null,'',path);
   }
   function open(next) {
-    if (!local()) update({port:null,node:null,air:null});
+    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null});
     location.hash = next;
   }
   return {slug, read, update, open};
@@ -232,9 +232,11 @@ const PhysicalNodes = (() => {
         ', refitting reduced spectral error on '+improved+' of '+matched+' recordings.'),
         results(omission,'base','Model','Refitted'));
       if (update.improved || update.worse) {
-        add(element('p','','We used these tests to adjust the balance of noise and vibration. '+
-          'With the same recordings left out, spectral error fell on '+update.improved+
-          ' of '+matched+' recordings compared with the previous player.'));
+        const link = element('a','','Compare effort levels and signal paths');
+        link.href = player+'/docs/instruments/bench/transfer/effort';
+        add(element('p','','We used these tests to choose the effort levels for the fit. '+
+          'Against the previous release, spectral error fell on '+update.improved+
+          ' recordings, rose on '+update.worse+' and stayed the same on '+update.ties+'.'),link);
       }
     }
     if (strikes) {
@@ -286,10 +288,12 @@ const PhysicalNodes = (() => {
   }
 
   function positionEvidence(row, net, port) {
-    const scores = row.evidence?.positions?.[port];
-    ui.pCompared.value = scores ? String(port) : '';
+    const paths = row.evidence?.signals;
+    const totals = row.evidence?.positions?.[port];
+    const scores = paths ? paths[ui.pPath.value]?.positions[port] : totals;
+    ui.pCompared.value = totals ? String(port) : '';
     ui.pContactScores.replaceChildren();
-    const label = net.ports[port].label.en;
+    const label = net.ports[port].label.en+(paths ? ' · '+ui.pPath.selectedOptions[0].text : '');
     if (!scores) {
       ui.pHere.textContent = 'No recording was compared at '+label+'.';
       return;
@@ -324,7 +328,10 @@ const PhysicalNodes = (() => {
     const fitted = row.observations
       ? 'Calibration uses '+row.observations+' observations of '+(relation[row.calibration] || 'documented sources')+'.'
       : 'This instrument uses the physical model alone.';
-    ui.pFitNote.textContent = fitted+' The design still needs measurements from a physical build.';
+    const signal = row.evidence?.signals
+      ? ' The totals below include both signal paths. The same notes were recorded directly and processed through a clean amp.'
+      : '';
+    ui.pFitNote.textContent = fitted+signal+' The design still needs measurements from a physical build.';
     const v = row.validation;
     ui.pScores.replaceChildren();
     if (!v && row.comparison) return comparison(row.comparison,player);
@@ -333,7 +340,7 @@ const PhysicalNodes = (() => {
       return;
     }
     const cases = v.replay
-      ? 'We rechecked '+v.pairs+' recordings from the first test. The table compares the same player with calibration off and on.'
+      ? 'We compared the model with '+v.pairs+' reserved recording'+(v.pairs === 1 ? '' : 's')+' again, with calibration off and on.'
       : v.pairs+' held-out comparison'+(v.pairs === 1 ? '' : 's')+'. Results use fixed settings.';
     ui.pScores.append(element('p','',cases));
     const table = document.createElement('table');

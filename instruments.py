@@ -24,8 +24,8 @@ from projects.docs.instruments.design.catalogue import default_port
 
 # Keep solid packs, saved graph links and compiled programs on the same
 # release. The projects checkout supplies the compatible player and study.
-SOUNDS = "a1231129f0fd4460326e57551295d2ba4cad3a0b"
-PLAYER_REVISION = "9caa4603f9c54b9b26a21ffc6d746a04cd26e9cd"
+SOUNDS = "92bd6e3c8fde603daa2d3503355d00079f51c599"
+PLAYER_REVISION = "92bd6e3c8fde603daa2d3503355d00079f51c599"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -105,7 +105,14 @@ def position_evidence():
         values = tuple(float(row[prefix + field]) for field in METRICS)
         if not all(math.isfinite(v) and v >= 0 for v in values) or values[2] > 1:
             raise ValueError("Invalid comparison result.")
-        samples.setdefault((slug, str(port), key), []).append(values)
+        # Keep the all-source median for existing API consumers. A signal
+        # path has its own distribution, never a mean of per-path medians.
+        samples.setdefault((slug, "", str(port), key), []).append(values)
+        if slug == "electric-guitar" and key in ("omitted", "reserved"):
+            path = row["technique"]
+            if path not in ("main", "clean"):
+                raise ValueError("Unknown electric guitar signal path.")
+            samples.setdefault((slug, path, str(port), key), []).append(values)
 
     bench = DOCS / "bench"
     path = bench / "transfer/snapshot.json"
@@ -158,12 +165,23 @@ def position_evidence():
                     if row["current_full_bands_db"]:
                         record(row["instrument"], row, "longer", "current_full_")
 
-    for (slug, port, key), observations in samples.items():
+    for (slug, signal, port, key), observations in samples.items():
         scores = {k: round(median(v), 6) for k, v in zip(METRICS, zip(*observations), strict=True)}
-        contacts = reports[slug]["positions"].setdefault(port, {})
+        report = reports[slug]
+        if signal:
+            report = report.setdefault("signals", {}).setdefault(signal, {"positions": {}})
+        contacts = report["positions"].setdefault(port, {})
         contacts[key] = {"count": len(observations), **scores}
 
     for report in reports.values():
+        if "signals" in report:
+            paths = report["signals"]
+            for port, tests in report["positions"].items():
+                for key, summary in tests.items():
+                    count = sum(path["positions"].get(port, {}).get(key, {}).get("count", 0)
+                                for path in paths.values())
+                    if count != summary["count"]:
+                        raise ValueError("Incomplete comparison by signal path.")
         if "omission" in report:
             omission = report["omission"]
             if (contact_totals(report, "omitted") != omission["matched"]
@@ -186,15 +204,20 @@ def attach_evidence(row):
         # The reserved replay has its own commit-independent program fingerprint.
         validation = row.get("validation")
         if not validation:
-            positions = {p: {k: v for k, v in tests.items() if k != "reserved"}
-                         for p, tests in evidence["positions"].items()}
-            evidence = {**evidence, "positions": {p: v for p, v in positions.items() if v}}
+            def without_reserved(data):
+                contacts = {p: {k: v for k, v in tests.items() if k != "reserved"}
+                            for p, tests in data["positions"].items()}
+                return {**data, "positions": {p: v for p, v in contacts.items() if v}}
+
+            evidence = without_reserved(evidence)
+            if "signals" in evidence:
+                evidence["signals"] = {k: without_reserved(v) for k, v in evidence["signals"].items()}
         elif validation["pairs"] != reserved:
             raise ValueError("Wrong number of reserved comparisons.")
         else:
-            update = evidence["omission"]["update"]
-            if update["improved"] or update["worse"]:
-                validation["replay"] = True
+            # Every score in this partition has appeared in a prior release.
+            # Keep this distinction even when a particular model is unchanged.
+            validation["replay"] = True
     row["evidence"] = evidence
 
 
