@@ -260,6 +260,34 @@ test('the first pressure trace and the finished stereo response share the same s
   }
 });
 
+test('catalogue restores a changed query on popstate and opens each model only once', () => {
+  const events = {}, tasks = [], visits = [];
+  const location = new URL('https://vibes-lab.madfam.io/?port=7&stroke=reverse#mandolin');
+  const scope = {location, window:{addEventListener:(name,fn) => {events[name]=fn;}},
+    setTimeout:fn => tasks.push(fn)};
+  vm.runInNewContext(readFileSync(join(__dirname,'web/collection.js'),'utf8'),scope);
+  scope.followViews(() => visits.push(location.search+location.hash));
+  const flush = () => {while (tasks.length) tasks.shift()();};
+  // A model choice sets the hash before dropping the old controls.
+  location.hash='piano';
+  events.popstate();
+  location.search='';
+  events.hashchange();
+  flush();
+  // A different query can suppress hashchange during Back or Forward.
+  location.href='https://vibes-lab.madfam.io/?port=7&stroke=reverse#mandolin';
+  events.popstate();
+  flush();
+  location.href='https://vibes-lab.madfam.io/?port=22&effort=44#piano';
+  events.popstate();
+  flush();
+  events.hashchange();
+  location.hash='';
+  events.hashchange();
+  assert.deepEqual(visits,['?port=7&stroke=reverse#mandolin','#piano',
+    '?port=7&stroke=reverse#mandolin','?port=22&effort=44#piano','?port=22&effort=44']);
+});
+
 test('changing instruments keeps the previous gesture in browser history', () => {
   for (const local of [false,true]) {
     const drive = 'port=7&effort=37&stroke=reverse&hardness=24&contact=67';

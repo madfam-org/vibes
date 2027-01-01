@@ -224,6 +224,21 @@ async function openView() {
   }
 }
 
+// Back and Forward may only deliver popstate when the query also changes.
+// A direct model choice can deliver both events. Let it finish clearing
+// the old controls first, then open the resulting view exactly once.
+function followViews(show) {
+  let shown;
+  function visit() {
+    if (shown === location.hash) return;
+    shown = location.hash;
+    show();
+  }
+  window.addEventListener('hashchange',visit);
+  window.addEventListener('popstate',() => setTimeout(visit,0));
+  visit();
+}
+
 function collection() {
   const params = new URLSearchParams(location.search);
   family = Object.hasOwn(families,params.get('family')) ? params.get('family') : 'all';
@@ -283,7 +298,6 @@ function collection() {
     event.preventDefault();
     location.hash = '';
   };
-  window.addEventListener('hashchange',openView);
   window.addEventListener('pagehide',stopPreview);
   document.addEventListener('visibilitychange',() => {if (document.hidden) stopPreview();});
   const hash = location.hash;
@@ -294,5 +308,5 @@ function collection() {
     next.hash = hash;
     history.replaceState(null,'',next);
   }
-  openView();
+  followViews(openView);
 }
