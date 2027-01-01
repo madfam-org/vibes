@@ -11,7 +11,7 @@ from hyperobjects_sound import bank_from_catalog, build_bank, iter_catalog
 
 from check_fidelity import read_results
 from excerpts import Excerpts, digest
-from instruments import PLAYER, physical
+from instruments import PLAYER, physical, playing_replay
 from library import Library
 from offline import template as offline_player
 from portable import template as physical_player
@@ -47,6 +47,8 @@ def check_measurement(row, source, graph_hash):
 
 
 def check(prepare_release: Path | None = None):
+    if prepare_release is not None and playing_replay() is None:
+        raise ValueError("Missing calibration replay for the staged player.")
     for path in (*PLAYER.values(), PACK / "NOTICE.md", PACK.parents[1] / "CERN-OHL-W-2.0.txt",
                  ROOT / "vendor/spec/LICENSE", ROOT / "NOTICE", ROOT / "LICENSE",
                  ROOT / "notices/amarante-OFL.txt", ROOT / "notices/figtree-OFL.txt",

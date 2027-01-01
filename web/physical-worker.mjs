@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Use the exact same complete, offline-capable solver as the instrument player.
-import {prepare} from '/instruments/player/perform.mjs';
+import {prepareGesture} from '/instruments/playing/gesture.mjs';
 import {Renderer, wav} from '/instruments/player/audio.mjs';
 
 self.onmessage = ({data}) => {
   try {
     const {program, port, settings, file, early} = data;
-    const renderer = new Renderer(prepare(program,port,settings));
+    const renderer = new Renderer(prepareGesture(program,port,settings));
     // Publish the actual opening samples while the rest of the decay renders.
     // A single continuous renderer preserves phase, filters and seeded noise.
     let channels;

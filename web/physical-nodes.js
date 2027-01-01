@@ -17,8 +17,11 @@ const PhysicalSelection = (() => {
     if (path.href !== location.href) history.replaceState(null,'',path);
   }
   function open(next) {
-    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,mix:null,register:null,to:null,sweep:null,shift:null});
+    if (slug() === next) return;
+    // Create the new history entry before dropping the previous model's
+    // controls. The queued hashchange reads the cleaned destination.
     location.hash = next;
+    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,hardness:null,mix:null,register:null,to:null,sweep:null,shift:null,fit:null,contact:null,technique:null,stroke:null});
   }
   return {slug, read, update, open};
 })();
@@ -362,24 +365,28 @@ const PhysicalNodes = (() => {
     return value.toFixed(unit === ' ms' ? 1 : unit ? 2 : 3)+unit;
   }
 
-  function positionEvidence(row, net, port) {
+  function positionEvidence(row, net, port, path) {
     const mix = balance(row.comparison);
     const credits = row.evidence?.references?.[port] ?? [];
-    const paths = row.evidence?.signals;
+    const paths = row.evidence?.signals ?? row.evidence?.techniques;
     const totals = row.evidence?.positions?.[port];
-    const scores = paths ? paths[ui.pPath.value]?.positions[port] : totals;
+    const scores = paths ? paths[path]?.positions[port] : path === 'main' ? totals : null;
     ui.pCompared.value = totals ? String(port) : '';
     ui.pContactScores.replaceChildren();
-    const label = net.ports[port].label.en+(paths ? ' · '+ui.pPath.selectedOptions[0].text : '');
+    const label = net.ports[port].label.en+' · '+ui.pPath.selectedOptions[0].text;
+    const other = totals ? [...ui.pPath.options].filter(o => o.value !== ui.pPath.value &&
+      (paths ? paths[o.value]?.positions[port] : o.value === 'main')).map(o => o.text) : [];
+    const available = other.length ? ' Also tested here: '+other.join(', ')+'.' : '';
     if (!scores) {
-      ui.pHere.textContent = 'No recording was compared at '+label+'.';
+      ui.pHere.textContent = 'No comparison for '+label+'.'+(other.length ? ' Tested here: '+other.join(', ')+'.' : '');
       return;
     }
     ui.pHere.textContent = label+' · '+(mix?.custom ? 'Showing the tested equal mix. ' : '')+
       'Median results at the original test settings.'+
-      (row.slug === 'reed-organ' ? ' These comparisons use both reed registers.' : '');
+      (row.slug === 'reed-organ' ? ' These comparisons use both reed registers.' : '')+available;
     const leftOut = row.evidence.omission?.pitched ? 'Pitch left out' : 'Take group left out';
-    const studies = [['reserved','Reserved'],['omitted',leftOut],['exploratory','Exploratory'],
+    const studies = [['balanced','Reserved · current'],['reserved',scores.balanced ? 'Reserved · earlier' : 'Reserved'],
+      ['omitted',leftOut],['exploratory','Exploratory'],
       ['strikes','First 210 ms'],['longer','First 740 ms']];
     for (const [key,source] of studies) {
       const result = scores[key];
@@ -428,13 +435,14 @@ const PhysicalNodes = (() => {
         : 'No independent reference comparison is available for this model.'));
       return;
     }
+    const replay = row.balance;
     const cases = v.replay
       ? 'We compared the model with '+v.pairs+' reserved recording'+(v.pairs === 1 ? '' : 's')+' again, with calibration off and on.'
       : v.pairs+' held-out comparison'+(v.pairs === 1 ? '' : 's')+'. Results use fixed settings.';
     ui.pScores.append(element('p','',cases));
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
-    for (const text of ['Median','Model','Fitted']) {
+    for (const text of ['Median','Model',replay ? 'Current fit' : 'Reference fit']) {
       const th = element('th','',text);
       th.scope = 'col';
       head.append(th);
@@ -445,12 +453,21 @@ const PhysicalNodes = (() => {
       const th = element('th','',name);
       th.scope = 'row';
       tr.append(th);
-      for (const variant of ['base','fit']) tr.insertCell().textContent = v[metric][variant].toFixed(units ? 2 : 3)+units;
+      for (const value of [v[metric].base,replay ? replay[metric].median_after : v[metric].fit]) {
+        tr.insertCell().textContent = value.toFixed(units ? 2 : 3)+units;
+      }
     }
     const link = element('a','','Evaluation details');
-    link.href = player+'/docs/instruments/evaluation';
+    link.href = player+'/docs/instruments/'+(replay ? 'bench/balance' : 'evaluation');
+    const cents = replay ? replay.pitch.median_after : v.pitch_cents;
     ui.pScores.append(table,element('p','','Lower errors and higher overlap indicate a closer match. '+
-      (v.pitch_cents == null ? '' : 'Median absolute pitch error was '+v.pitch_cents.toFixed(2)+' cents.')),link);
+      (cents == null ? '' : 'Median absolute pitch error was '+cents.toFixed(2)+' cents.')));
+    if (replay) {
+      const {better,worse,equal} = replay.bands_db;
+      ui.pScores.append(element('p','','Compared with the earlier fit, spectral error fell in '+better+
+        ' comparisons, rose in '+worse+' and stayed the same in '+equal+'. Both runs used the same recordings.'));
+    }
+    ui.pScores.append(link);
     if (v.replay && row.development) {
       const {bands_db:bands,matched} = row.development;
       const method = element('a','','How we tested the decay');

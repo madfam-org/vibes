@@ -25,7 +25,7 @@ from projects.docs.instruments.design.catalogue import default_port
 # Keep solid packs, saved graph links and compiled programs on the same
 # release. The projects checkout supplies the compatible player and study.
 SOUNDS = "92bd6e3c8fde603daa2d3503355d00079f51c599"
-PLAYER_REVISION = "1a475eced99221064198cec009243dee27c36592"
+PLAYER_REVISION = "745773b98c104442ad3ba4cceadb35fe78280aaa"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 UPSTREAM = "https://github.com/madfam-org/sound-hyperobjects"
 DOCS = Path(__file__).resolve().parent / "projects/docs/instruments"
@@ -33,6 +33,11 @@ PLAYER = {
     f"/instruments/player/{name}.mjs": DOCS / "player" / f"{name}.mjs"
     for name in ("audio", "math", "motion", "noise", "perform", "phrasing", "response", "sources", "strings")
 }
+PLAYING = ("stroke", "profiles", "balance", "gesture")
+PLAYER.update({
+    f"/instruments/playing/{name}.mjs": DOCS / "playing" / f"{name}.mjs"
+    for name in PLAYING
+})
 VIEWS = ("program", "graph", "nodes")
 BAR_REPLAYS = frozenset({"glockenspiel", "marimba", "vibraphone", "xylophone"})
 
@@ -42,8 +47,26 @@ def digest(data):
 
 
 def player_matches(hashes):
-    """All nine modules in the browser must match the player that made the report."""
-    return all(hashes.get("player/" + path.name) == digest(path.read_bytes()) for path in PLAYER.values())
+    """The original studies identify the nine modules of the reference player."""
+    return all(hashes.get("player/" + path.name) == digest(path.read_bytes())
+               for key, path in PLAYER.items() if key.startswith("/instruments/player/"))
+
+
+@lru_cache(maxsize=1)
+def playing_replay():
+    """The calibrated replay also identifies every module in the gesture layer."""
+    path = DOCS / "bench/balance/snapshot.json"
+    if not path.is_file():
+        return None
+    report = json.loads(path.read_bytes())
+    hashes = report["method_sha256"]
+    if not all(hashes.get(url.removeprefix("/instruments/")) == digest(path.read_bytes())
+               for url, path in PLAYER.items()):
+        return None
+    if (set(report["models"]) != set(report["programs"])
+            or digest((DOCS / "evaluation/pairs.csv").read_bytes()) != hashes["evaluation/pairs.csv"]):
+        raise ValueError("Unmatched calibration replay.")
+    return report
 
 
 def tested(row, signatures):
@@ -171,13 +194,15 @@ def position_evidence():
         values = tuple(float(row[prefix + field]) for field in METRICS)
         if not all(math.isfinite(v) and v >= 0 for v in values) or values[2] > 1:
             raise ValueError("Invalid comparison result.")
-        # Keep the all-source median for existing API consumers. A signal
-        # path has its own distribution, never a mean of per-path medians.
+        # Keep the all-source median for existing API consumers. Use the
+        # individual observations for each articulation or signal path.
         samples.setdefault((slug, "", str(port), key), []).append(values)
-        if slug == "electric-guitar" and key in ("omitted", "reserved"):
+        if key in ("omitted", "reserved", "balanced"):
             path = row["technique"]
-            if path not in ("main", "clean"):
+            if slug == "electric-guitar" and path not in ("main", "clean"):
                 raise ValueError("Unknown electric guitar signal path.")
+            if not path or not all(c in "abcdefghijklmnopqrstuvwxyz_" for c in path):
+                raise ValueError("Invalid technique name.")
             samples.setdefault((slug, path, str(port), key), []).append(values)
 
     bench = DOCS / "bench"
@@ -207,6 +232,13 @@ def position_evidence():
                     for row in checked_rows(review.with_name("pairs.csv"), snapshot["metrics"]):
                         if row["fit"] == "1" and row["model"] in data["programs"]:
                             record(row["model"], row, "reserved")
+                    replay = playing_replay()
+                    if replay:
+                        add_models(replay["programs"])
+                        for row in checked_rows(bench / "balance/pairs.csv", replay["results_sha256"]):
+                            slug = row["model"]
+                            if row["fit"] == "1" and replay["models"][slug]["tags"]:
+                                record(slug, row, "balanced")
 
     for name, data, credits in comparison_studies():
         add_models(data["programs"])
@@ -244,28 +276,40 @@ def position_evidence():
                     if row["current_full_bands_db"]:
                         record(row["instrument"], row, "longer", "current_full_")
 
+    # A main-only study already has a complete table. Avoid duplicating
+    # those rows in the public catalogue and each portable file.
+    split = {slug for slug, tag, _, _ in samples if tag and tag != "main"}
     for (slug, signal, port, key), observations in samples.items():
+        if signal and slug not in split:
+            continue
         scores = {k: round(median(v), 6) for k, v in zip(METRICS, zip(*observations), strict=True)}
         report = reports[slug]
         if signal:
-            report = report.setdefault("signals", {}).setdefault(signal, {"positions": {}})
+            group = "signals" if slug == "electric-guitar" else "techniques"
+            report = report.setdefault(group, {}).setdefault(signal, {"positions": {}})
         contacts = report["positions"].setdefault(port, {})
         contacts[key] = {"count": len(observations), **scores}
 
     for report in reports.values():
-        if "signals" in report:
-            paths = report["signals"]
+        paths = report.get("signals") or report.get("techniques")
+        if paths:
             for port, tests in report["positions"].items():
                 for key, summary in tests.items():
+                    if key not in ("omitted", "reserved", "balanced"):
+                        continue
                     count = sum(path["positions"].get(port, {}).get(key, {}).get("count", 0)
                                 for path in paths.values())
                     if count != summary["count"]:
-                        raise ValueError("Incomplete comparison by signal path.")
+                        raise ValueError("Incomplete comparison by playing technique.")
         if "omission" in report:
             omission = report["omission"]
             if (contact_totals(report, "omitted") != omission["matched"]
                     or sum("omitted" in p for p in report["positions"].values()) != omission["positions"]):
                 raise ValueError("Wrong number of grouped comparisons.")
+        for part in [report, *(paths or {}).values()]:
+            for tests in part["positions"].values():
+                if "balanced" in tests and tests["balanced"]["count"] != tests.get("reserved", {}).get("count"):
+                    raise ValueError("Different positions or techniques in calibration replay.")
         if "strikes" in report:
             for tag, window in (("strikes", "early"), ("longer", "full")):
                 if contact_totals(report, tag) != report["strikes"][window]["pairs"]:
@@ -284,19 +328,27 @@ def attach_evidence(row):
         validation = row.get("validation")
         if not validation:
             def without_reserved(data):
-                contacts = {p: {k: v for k, v in tests.items() if k != "reserved"}
+                contacts = {p: {k: v for k, v in tests.items() if k not in ("reserved", "balanced")}
                             for p, tests in data["positions"].items()}
                 return {**data, "positions": {p: v for p, v in contacts.items() if v}}
 
             evidence = without_reserved(evidence)
-            if "signals" in evidence:
-                evidence["signals"] = {k: without_reserved(v) for k, v in evidence["signals"].items()}
+            for group in ("signals", "techniques"):
+                if group in evidence:
+                    evidence[group] = {k: without_reserved(v) for k, v in evidence[group].items()}
         elif validation["pairs"] != reserved:
             raise ValueError("Wrong number of reserved comparisons.")
         else:
             # Every score in this partition has appeared in a prior release.
             # Keep this distinction even when a particular model is unchanged.
             validation["replay"] = True
+            replay = playing_replay()
+            if replay and tested(row, replay["programs"]):
+                stats = replay["models"][row["slug"]]
+                if stats["tags"]:
+                    if contact_totals(evidence, "balanced") != stats["pairs"] or stats["pairs"] != reserved:
+                        raise ValueError("Incomplete calibration replay.")
+                    row["balance"] = stats
     row["evidence"] = evidence
 
 

@@ -4,7 +4,8 @@ Copyright (c) 2026 Innovaciones MADFAM S.A.S. de C.V.
 Vibes software is licensed under AGPL-3.0-only. See LICENSE.
 Documentation is licensed under MIT. See notices/MIT-docs.txt.
 The sound commons at projects/ is a separate MIT-licensed work, including
-the instrument playback modules in projects/docs/instruments/player/.
+the instrument playback modules in projects/docs/instruments/player/
+and projects/docs/instruments/playing/.
 Its licence and copyright notice are in projects/LICENSE. The assembly
 sources linked from the graphs keep their own CERN-OHL-W-2.0 terms.
 CC0 sources include VSCO 2 Community Edition and Freesound. The FSD50K

@@ -160,7 +160,7 @@ function showCredit(row) {
   }
 }
 
-const driveFields = ['port','node','air','signal','effort','mix','register','to','sweep','shift'];
+const driveFields = ['port','node','air','signal','effort','hardness','mix','register','to','sweep','shift','fit','contact','technique','stroke'];
 
 // Restoring the search results must not turn an ambiguous sweep into a valid one.
 function restoreDrive(params, target) {

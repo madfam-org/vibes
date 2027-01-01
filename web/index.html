@@ -248,10 +248,12 @@
           <p id="pTravelHelp">Choose an end position to move the hand along the pitch field.</p>
         </div>
         <div class="drive">
-          <label for="pHz" id="pFrequencyLabel">Drive frequency</label>
-          <div class="value"><input type="number" id="pHz" step="any" inputmode="decimal" required>Hz</div>
-          <input id="pTune" type="range" min="-1200" max="1200" value="0" aria-label="Shift in cents">
-          <div class="ends"><span id="pLo"></span><output for="pTune" id="pOffset"></output><span id="pHi"></span></div>
+          <div class="p-tune">
+            <label for="pHz" id="pFrequencyLabel">Drive frequency</label>
+            <div class="value"><input type="number" id="pHz" step="any" inputmode="decimal" required>Hz</div>
+            <input id="pTune" type="range" min="-1200" max="1200" value="0" aria-label="Shift in cents">
+            <div class="ends"><span id="pLo"></span><output for="pTune" id="pOffset"></output><span id="pHi"></span></div>
+          </div>
           <div class="p-range">
             <label for="pForce">Effort <output for="pForce" id="pEffort"></output></label>
             <input id="pForce" type="range" min="1" max="100" value="68">
@@ -259,6 +261,11 @@
               <button type="button" id="pLight"></button>
               <button type="button" id="pFirm"></button>
             </div>
+          </div>
+          <div class="p-range" id="pHardControl" hidden>
+            <label for="pHard">Hardness <output id="pHardValue" for="pHard"></output></label>
+            <input id="pHard" type="range" min="0" max="100" step="1">
+            <button type="button" id="pNaturalHard">Use default hardness</button>
           </div>
           <div class="p-range" id="pMixControl" hidden>
             <label for="pMix">Oscillator mix <output for="pMix" id="pBalance"></output></label>
@@ -270,12 +277,9 @@
             </div>
           </div>
           <div class="p-range" id="pSignalControl" hidden>
-            <label for="pPath">Signal path</label>
-            <select id="pPath" aria-describedby="pSignalHelp">
-              <option value="main">Direct pickup</option>
-              <option value="clean">Clean amp</option>
-            </select>
-            <p id="pSignalHelp" hidden>Raise calibration to hear the signal path.</p>
+            <label for="pPath" id="pPathLabel">Technique</label>
+            <select id="pPath" aria-describedby="pSignalHelp"></select>
+            <p id="pSignalHelp" hidden>The clean amp is inactive at this setting. Raise calibration to hear it.</p>
           </div>
           <div class="p-range" id="pRankControl" hidden>
             <label for="pRank">Reed register</label>
@@ -294,6 +298,7 @@
             <label for="pFit">Calibration <output for="pFit" id="pColour"></output></label>
             <input id="pFit" type="range" min="0" max="100" value="100">
             <div class="ends"><span>Model alone</span><span>Fitted</span></div>
+            <p id="pResponseNote" hidden>Calibration adjusts tone and decay for this technique.</p>
           </div>
           <button type="button" id="pReset">Reset controls</button>
         </div>
@@ -329,6 +334,21 @@
             <div class="p-annotate"><strong>Pitch antenna</strong><output id="pGap" for="pFrame"></output></div>
             <div id="pClearance" aria-hidden="true"><i></i><i></i><b></b></div>
             <div class="ends"><span id="pFar"></span><span id="pNear"></span></div>
+          </div>
+          <div id="pContactControl" hidden>
+            <label for="pContact"><span id="pContactLabel">Contact</span> <output for="pContact" id="pPoint"></output></label>
+            <input id="pContact" type="range" min="2" max="98" step="1" aria-describedby="pPointHelp">
+            <button id="pNatural" type="button">Reset point</button>
+            <p id="pPointHelp"></p>
+            <div id="pCourse" hidden>
+              <label for="pStroke">Course stroke</label>
+              <select id="pStroke">
+                <option value="together">Strings together</option>
+                <option value="forward">First to last · 1 m/s</option>
+                <option value="reverse">Last to first · 1 m/s</option>
+              </select>
+              <output id="pArrivals" for="pStroke pContact"></output>
+            </div>
           </div>
           <div id="pTime">
             <label for="pFrame">Time <output for="pFrame" id="pMoment"></output></label>

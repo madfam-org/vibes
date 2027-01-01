@@ -13,7 +13,7 @@ from pathlib import Path
 from hyperobjects_schemas.generator_output import canonical_json
 from hyperobjects_sound import read_complex
 
-from instruments import PLAYER, VIEWS, Programs, physical, rankings
+from instruments import PLAYER, PLAYING, VIEWS, Programs, physical, rankings
 from offline import ROOT, WEB, b64, font_notices
 from projects.docs.instruments.design.catalogue import SOLVERS
 
@@ -40,7 +40,7 @@ def bundle():
     Only module boundaries are rewritten. Never compile data from an instrument.
     """
     imports = re.compile(
-        r"""^import\s+(\{[\w,\s]+\})\s+from ['"](?:\./|/instruments/player/)(\w+)\.mjs['"];""", re.MULTILINE)
+        r"""^import\s+(\{[\w,\s]+\})\s+from ['"](?:\./|\.\./player/|/instruments/(?:player|playing)/)(\w+)\.mjs['"];""", re.MULTILINE)
     exports = re.compile(r"^export ((?:const|function|class) (\w+))", re.MULTILINE)
     resolved = {}
 
@@ -59,14 +59,16 @@ def bundle():
         return code, names
 
     source = ["function synthesis() {", "'use strict';"]
-    for module in ("math", "noise", "response", "strings", "sources", "phrasing", "perform", "audio", "motion"):
-        code, names = link(PLAYER[f"/instruments/player/{module}.mjs"])
+    for module in ("math", "noise", "response", "strings", "sources", "phrasing", "perform", "audio", "motion", *PLAYING):
+        folder = "playing" if module in PLAYING else "player"
+        code, names = link(PLAYER[f"/instruments/{folder}/{module}.mjs"])
         resolved[module] = names
         source.extend([f"const ${module} = (() => {{", code, "return {"+",".join(names)+"};", "})();"])
     worker, names = link(WEB / "physical-worker.mjs")
     if names or len(resolved) != len(PLAYER):
         raise ValueError("Unexpected player modules.")
-    source.extend(["return {api:{...$perform,...$motion}, listen() {", worker, "}};", "}"])
+    source.extend(["return {api:{...$perform,...$motion,...$stroke,prepare:$gesture.prepareGesture,",
+                   "frequency:$phrasing.frequency}, listen() {", worker, "}};", "}"])
     return "\n".join(source)
 
 

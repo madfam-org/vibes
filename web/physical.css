@@ -42,6 +42,15 @@
 #physical .value:has(:invalid){border-color:#75203a}
 #physical input[type=range]{height:38px}
 #physical input[type=range]:focus-visible{outline-offset:-1px}
+@supports selector(input::-webkit-slider-thumb){
+  @media (forced-colors:none){
+    #physical input[type=range]{-webkit-appearance:none;background:transparent}
+    #physical input[type=range]::-webkit-slider-runnable-track{height:5px;background:var(--forest);border-radius:3px}
+    #physical input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:21px;height:21px;margin-top:-8px;background:var(--gold);border:2px solid var(--ink);border-radius:50%}
+    #physical input[type=range]:disabled{opacity:.55}
+  }
+}
+#pResponseNote{font-size:15px;line-height:1.35;margin:5px 0 0;color:var(--forest)}
 #pSignal,#pBandTitle{font-weight:400}
 #physical:has(#pSpectrum[aria-expanded=true]) #pBands{cursor:crosshair;touch-action:manipulation}
 #physical #pMeter{border-block:1px solid #cdc6d0;padding:18px 0 16px;margin-top:8px}
@@ -78,7 +87,7 @@
 #physical :is(#pSignalHelp,#pRankHelp){font-size:0.95rem;line-height:1.4;margin:6px 0 0}
 @media(pointer:coarse){
   #physical input[type=range],#pHz{height:44px}
-  #physical .drive>.value{padding-block:0}
+  #physical .p-tune>.value{padding-block:0}
 }
 #physical .ends{gap:4px;margin-top:0}
 .p-range{margin-top:19px}
@@ -122,8 +131,19 @@
 #pShape{height:clamp(132px,18vh,212px)}
 .p-annotate{padding:13px 18px;color:var(--forest);font-size:15px;font-weight:600;flex-wrap:wrap}
 .p-annotate strong{color:var(--ink);font-size:17px}
-#pTime,#pTrace{border-top:2px solid;background:white;padding:9px 17px}
-#pTime{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:18px;align-items:center}
+#pContactControl,#pTime,#pTrace{border-top:2px solid;background:white;padding:9px 17px}
+#pTime,#pContactControl{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:0 18px;align-items:center}
+#pContactControl:not([hidden])+#pTime{border-top-width:1px}
+#pContactControl label{display:flex;flex-wrap:wrap;gap:0 8px}
+#pPoint{font-variant-numeric:tabular-nums}
+#pPointHelp{grid-column:1/-1;font-size:15px;line-height:1.4;margin:0 0 2px}
+#pCourse{grid-column:1/-1;display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin:8px 0 3px}
+#physical #pStroke{width:auto;margin:0}
+#pArrivals{font-size:15px;font-variant-numeric:tabular-nums}
+#pNatural,#pNaturalHard{min-height:44px}
+#physical #pNaturalHard{margin:0;text-align:left;font-size:15px}
+#physical #pNaturalHard:disabled{color:var(--ink);text-decoration:none;cursor:default;font-weight:400}
+#physical #pNatural:disabled{color:var(--ink);font-weight:400;text-decoration:none;cursor:default}
 #pTime output{display:inline-block;text-align:right;min-width:97px}
 #pCycle{min-width:90px}
 #physical .plots{margin:26px 0 0}
@@ -162,54 +182,26 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #physical{display:block}
   #physical aside{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(128px,22%)}
   #pPlay{align-self:center;margin-top:8px}
-  #physical .drive{grid-column:1/-1;display:grid;grid-template-columns:minmax(180px,1fr) 1fr 1fr;gap:0 5%;margin-top:0;padding-top:12px;align-items:start}
-  #physical .drive>.value{grid-column:1;min-height:42px}
-  #pTune,.drive>.ends{grid-column:1}
-  #physical .p-range{grid-row:1/span 4;grid-column:2;margin:0}
-  #physical :is(#pSignalControl,#pAirControl,#pFitControl,#pMixControl,#pRankControl){grid-column:3}
-  #physical .drive:has(#pRankControl:not([hidden])),
-  #physical .drive:has(:is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl:not([hidden])){
-    grid-template-columns:minmax(164px,1.3fr) 0.85fr 1fr 1.1fr;column-gap:3%
-  }
-  #physical #pRankControl:not([hidden]) ~ #pAirControl,
-  #physical :is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl{grid-column:4}
+  #physical .drive{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 4%;margin-top:0;padding-top:12px;align-items:start}
+  #physical .p-tune>.value{min-height:42px}
+  #physical .p-range{margin:0;min-width:0}
   #physical .p-range input{margin-top:8px}
-  #pReset{justify-self:start}
+  #pReset{justify-self:start;align-self:end}
   #pFiles{grid-column:1/2;margin:0;border-bottom:none}
   #pFiles a{display:block;padding-top:9px}
   .p-links{grid-column:2/4;border-top:1px solid;align-self:start;padding-top:5px;justify-content:flex-end;gap:0 22px}
   #pError{grid-column:1/-1}
 }
-/* Keep the frequency scale intact when a signal or air control adds a fourth column. */
-@media(min-width:671px) and (max-width:820px){
-  #physical .drive:has(#pRankControl:not([hidden])),
-  #physical .drive:has(:is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl:not([hidden])){
-    grid-template-columns:repeat(3,minmax(0,1fr));column-gap:4%;
-    & > label{align-self:center}
-    & > .value{grid-row:1;grid-column:2/-1}
-    & > :is(#pTune,.ends){grid-column:1/-1}
-    & > .p-range{grid-row:4;grid-column:auto;margin-top:12px}
-    & > #pAirControl{grid-column:auto}
-  }
-}
 @media(max-width:670px){
   #physical aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
   #physical aside select{margin-bottom:12px}
   #pPlay{grid-column:1/-1;margin:0}
-  #physical .drive{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;gap:0 14px}
-  #physical .drive>.value{margin-top:0;grid-column:2;grid-row:1;padding-inline:8px}
+  #physical .drive{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;gap:13px 14px}
+  #physical .p-tune{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+  #physical .p-tune>.value{margin-top:0;padding-inline:8px}
   #pHz::-webkit-inner-spin-button{appearance:none;margin:0}
-  #physical .drive>label{align-self:center}
-  #physical .drive>.ends,#pTune,#pError{grid-column:1/-1}
-  #physical .drive:has(#pRankControl:not([hidden])),
-  #physical .drive:has(:is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl:not([hidden])){
-    grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px
-  }
-  #physical .p-range,#physical :is(#pSignalControl,#pAirControl,#pFitControl,#pMixControl,#pRankControl){grid-row:4;grid-column:auto;margin-top:13px}
-  #physical #pRankControl:not([hidden]) ~ #pAirControl,
-  #physical :is(#pSignalControl,#pAirControl):not([hidden]) ~ #pFitControl{grid-column:1/-1;grid-row:5}
-  #physical .drive:has(#pMixControl:not([hidden])) > #pMixControl{grid-column:1/-1;grid-row:5}
-  #physical .drive:has(#pMixControl:not([hidden])) > .p-range:has(#pForce){grid-column:1/-1}
+  #physical .p-tune>label{align-self:center}
+  #physical .p-tune>.ends,#pTune,#pError,#pMixControl{grid-column:1/-1}
   #physical #pAirControl .ends{display:none}
   #physical .p-range input{margin-top:0}
   #physical #pFitControl .ends{display:none}
@@ -220,8 +212,12 @@ button.socket:hover{background:var(--lilac);text-decoration:underline}
   #physical .graph-title{gap:6px}
   #physical .graph-title span{font-size:15px}
   .p-annotate{padding:9px 10px;font-size:15px}
-  #pTime{grid-template-columns:1fr auto;padding:4px 12px;gap:0 5px}
-  #pFrame{grid-row:2;grid-column:1/-1}
+  #pTime,#pContactControl{grid-template-columns:1fr auto;padding:4px 12px;gap:0 5px}
+  #pFrame,#pContact{grid-row:2;grid-column:1/-1}
+  #pPointHelp{margin-bottom:8px}
+  #pCourse{margin:0 0 10px}
+  #physical #pStroke{flex:1 1 13rem}
+  #pArrivals{width:100%}
   #pTime output{min-width:0}
   #physical .plots{grid-template-columns:minmax(0,1fr);gap:24px}
   #pNodes{grid-template-columns:1fr;gap:38px;padding:20px max(18px,6%)}

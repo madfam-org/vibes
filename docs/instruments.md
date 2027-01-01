@@ -35,8 +35,7 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    source. The node stays selected as you change the drive. Compare a driven
    element’s new frequency with the original, or follow a neighboring branch
    to distinguish sympathetic response from an inactive element. The browser
-   URL carries the position, node and any air rise. On models with two
-   fitted efforts it also carries the effort and any clean amp selection.
+   URL carries the position, node and supported drive controls.
    Save the response file to
    retain the drive settings. The graph stores a compact probe for compatibility with the
    frequency catalogue. The full program drives both preview and export.
@@ -45,9 +44,50 @@ Open [string four, fret two](https://vibes-lab.madfam.io/?port=62#classical-guit
    The comparison remains fixed when you move the controls. The calibration
    slider varies its influence on your own render.
 7. Use **Play in Nuit One** for musical performance. The link carries the
-   model, zero-based position and any air rise. For the four models below it
-   also carries the selected effort and signal path. Tuning, calibration and
-   local files stay in the lab. Synesthesia is part of signed-in practice.
+   model, zero-based position and the controls below. Local files stay
+   on the device. Synesthesia is part of signed-in practice.
+
+## Follow a strike across the three views
+
+Open [mandolin at position 7](https://vibes-lab.madfam.io/?port=7&contact=67&stroke=reverse&effort=37&hardness=24#mandolin).
+The triangle marks the point where the pick excites the string. The
+gold dot tracks the largest displacement. With the pick moving from the
+last string to the first at a modelled 1 m/s, the second string starts
+2.963 ms later. Change the fret or the contact point and check the
+distance in Yantra4D. Select **Together** for simultaneous excitation.
+Single strings have no crossing delay. The timing applies to mandolin,
+oud, lute, bağlama, charango and qanun.
+
+A drumhead uses a radius from its centre. A shell uses distance along
+its profile. The bell grip can limit the applied coordinate, and the two
+tabla heads have distinct natural radii. **Reset point** restores the
+model's point for each position. **Sul tasto** and **Fingernail** use
+fixed points at 52% and 88% of the exposed string respectively.
+**Use default hardness** restores the model or technique preset.
+
+The lab, practice room and assembly viewer use the same bounded query
+fields. Place them before the instrument fragment on the web and after
+it in a saved lab. The apps ignore ambiguous or unsupported settings.
+
+| Field | Values |
+|---|---|
+| `effort` | 1–100 percent on every model |
+| `fit` | 0–100 percent on calibrated designs |
+| `hardness` | 0–100 percent on mechanical designs |
+| `contact` | 2–98 percent where contact is adjustable |
+| `technique` | `short`, `mute`, `pizzicato`, `tasto` or `nail` where offered |
+| `stroke` | `forward` or `reverse` on plucked courses |
+| `shift` | Relative tuning within ±1,200 cents, up to six decimal places |
+
+Effort, hardness, contact and calibration use whole percentages. The
+existing air, register, signal, mix and antenna controls work alongside
+them. A clean electric guitar signal uses the natural pluck. The controls
+specify a gesture. A new performance can have its own duration and
+excitation noise.
+
+Trumpet offers both **Short** and **With mute**. The latter selects the
+recorded mute technique in the response model. A change of position follows
+the new source in the graph and keeps the tuning offset.
 
 ## Compare two playing strengths
 
@@ -195,6 +235,14 @@ Choose **Show spectrum** below **Partial levels**. Scrub the time slider to
 watch the mallet contact give way to the ringing bar. Switch back with
 **Show partials** to see the individual components supplied by the model.
 
+On [tabla](https://vibes-lab.madfam.io/?port=2&effort=68#tabla), move
+**Time** from 5 to 100 ms to follow the pitch bend after the strike.
+The partial plot follows each oscillator at the selected instant.
+**Save response** includes this frequency in `instant_hz` and the amplitude
+in `gain`. The original `hz` field still identifies the reference mode or,
+on a theremin sweep, the moving harmonic. A spectrum covers a time window
+and its strongest peak can differ from the instantaneous partial.
+
 - The marker follows the strongest local maximum from 20 Hz to 20 kHz.
   Choose **Hold peak** to track its level as the sound changes. Select
   **Follow peak** to resume the search at each frame.
@@ -281,13 +329,34 @@ A mesh is evidence of dimensions. It cannot establish how a particular
 built instrument sounds. Reference observations help estimate level and
 spectral response. No audio samples are embedded or fetched by this player.
 
-In the [reserved-set replay](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/evaluation),
+In the [reference player replay](https://github.com/madfam-org/sound-hyperobjects/tree/92bd6e3c8fde603daa2d3503355d00079f51c599/docs/instruments/evaluation),
 35 of the 50 selected designs and eight companions have matching
 examples. Across 478 pairs for the top 50, median spectral error
 changes from 13.45 to 9.16 dB and median level error from 8.15 to
 4.60 dB with calibration. The xylophone still has higher median
 spectral error with calibration. Reference coverage and playing range
 vary. Some references describe related instruments or components.
+
+The [current tone and decay replay](https://github.com/madfam-org/sound-hyperobjects/tree/745773b98c104442ad3ba4cceadb35fe78280aaa/docs/instruments/bench/balance)
+uses the same positions and the same first 740 ms of each reference.
+The adjustment applies to 360 of the 478 ranked comparisons. Across
+all 478 the median spectral error falls from 9.16 to 8.73 dB, the
+median level error falls from 4.60 to 4.32 dB and median spectral
+overlap rises from 0.844 to 0.856. Spectral error falls on 306 pairs,
+rises on 54 and stays the same on 118. Of the 35 ranked instruments
+with matched pairs, 21 have lower median spectral error and 13 are
+unchanged. The recorder's median rises by 0.04 dB. Median level
+error rises on six instruments. The other 15 ranked
+instruments have no result in this replay.
+
+These are regression checks. The earlier observations helped identify
+an octave discrepancy on a viola pluck. After separating the power
+estimates for partials and diffuse sound, the player passed the pitch
+check for all 47 additional profiles across 28 instruments. This includes
+38 profiles on 23 ranked instruments. The adjustment follows the
+calibration control.
+At zero the player uses the physical response alone. At full calibration,
+the strength still depends on the model's confidence for this gesture.
 
 The xylophone, marimba, vibraphone and glockenspiel reuse 24 cases
 that helped identify an issue in the mallet decay. Vibes marks these
@@ -349,6 +418,12 @@ Open **Save this study** to choose what to keep.
   output and MIT player modules are used by Nuit One. Pair files by digest.
 - **Save response** captures one drive, effort, contact, calibration, time
   index and partial list. It names the source, program, player and assembly.
+  Compare `settings.contact` with `applied_contact` to see when a grip or
+  technique changes the point. The latter is a fraction, or null for a
+  drive without an adjustable point. `fit_tag` identifies the response,
+  `fit_amount` gives its effective weight and `balanced` says whether the
+  additional tone and decay adjustment ran. With no fit the three values
+  are null, zero and false. The WAV metadata carries the same fields.
   Air-driven gestures include any nonzero rise in `settings.airRiseMs`.
   On the reed organ, `settings.register` is false for main reeds alone.
   For the synthesizer, `settings.oscillatorMix` is the pulse fraction from
@@ -391,7 +466,7 @@ The full collection includes twelve companion instruments. Use
 External links to the design, source notes and Nuit One also need a connection.
 
 Each HTML file carries the MIT graphs, the solver and the Vibes source and
-notices. The same nine modules run inside the file. The packager resolves
+notices. The same thirteen modules run inside the file. The packager resolves
 their fixed imports for local playback. The browser checks each compressed
 object and the uncompressed program with SHA-256 when Web Crypto is available.
 Keep the release hashes separately to verify a file from another computer.
@@ -406,11 +481,18 @@ public solid commons commit. `start` is the zero-based preview position.
 Where `validation.replay` is true, the first results informed further
 work on the player. The optional `development` summary counts different
 recordings, with one pitch omitted at a time. `comparison` covers the
-separate exploratory sources. The build checks all nine browser modules
-against each report’s player hashes before publishing its scores.
+separate exploratory sources. The build checks the nine reference
+modules against their historical report hashes. A `balance` entry also
+checks the gesture layer, its profile table and both comparison files.
+It reports the applicable articulations and how many comparisons
+improved, stayed equal or worsened in the new replay. In
+`evidence.positions`, `reserved` keeps the earlier fitted result and
+`balanced` identifies the corresponding replay at the same position.
+These measurements use the fixed test gestures and do not follow edits
+to the controls.
 
 The theremin's `moving_range` reports pitch coverage of six CC0 sound
-effects by realtheremin. The [source ledger and method](https://github.com/madfam-org/sound-hyperobjects/tree/1a475eced99221064198cec009243dee27c36592/docs/instruments/bench/aerial)
+effects by realtheremin. The [source ledger and method](https://github.com/madfam-org/sound-hyperobjects/tree/745773b98c104442ad3ba4cceadb35fe78280aaa/docs/instruments/bench/aerial)
 describe 28 spans. Of 4,995 estimates, 4,703 fall in the modeled range,
 170 below and 122 above. In 1,175 windows the estimate differs from the
 dominant peak by over 50 cents. Treat these counts as descriptive. The
@@ -420,13 +502,22 @@ targets nor a reference score at any fixed position.
 `evidence.positions` maps zero-based position numbers to measurements
 from each available study. Each entry contains a count and the medians
 `bands_db`, `level_db` and `overlap` for the tested response. Keep these
-sets distinct. `reserved` uses the current complete fit, `omitted` the
+sets distinct. `reserved` uses the earlier complete fit, `balanced` the
+current response on the same positions where a model has a new fit, `omitted` the
 reduced development fit and `exploratory` the additional instrument
 study. `strikes` and `longer` refer to the revised decay through 210 and
 740 ms respectively. A strike can appear in both. An absent key means
 no measurement. `evidence.omission` and `evidence.strikes` summarise
 the whole model. The build verifies the CSV digests, compiled program
 and graph before binding the evidence.
+
+Use `evidence.techniques[tag].positions` to compare one articulation of a
+note when a report contains multiple techniques. Electric guitar uses
+`evidence.signals` for its two paths. The panel follows the technique of
+the selected gesture, including the natural event of each drum, tabla or
+tambourine position. At trumpet position 6 the reserved trials used a
+mute. They do not establish the error of the open trumpet at that pitch.
+The instrument totals continue to pool the original observations.
 
 Add `?slug=classical-guitar` for the program, `&view=graph` for the
 original graph, `&view=nodes` for its topology or `&view=player` for the
@@ -445,9 +536,10 @@ In the program, `instrument.ports[i].sources` indexes `instrument.systems`. The 
 references through the parallel sockets. File order and name prefixes
 are immaterial. Graph and program transfers support gzip.
 
-The browser loads the nine required player modules from
-`/instruments/player/`. Only the lab serves them. See the
-[MIT source](https://github.com/madfam-org/sound-hyperobjects/tree/main/docs/instruments/player)
+The browser loads nine reference modules from `/instruments/player/`
+and four gesture modules from `/instruments/playing/`. Only the lab
+serves them. See the [reference player](https://github.com/madfam-org/sound-hyperobjects/tree/main/docs/instruments/player),
+the [gesture player](https://github.com/madfam-org/sound-hyperobjects/tree/main/docs/instruments/playing)
 and the [compiler](https://github.com/madfam-org/hyperobjects-spec/tree/e13c4e7f87bc246eda9b32d32227d8ffb1f41d58/src/hyperobjects_sound).
 Release preparation compiles each program once. It keeps per-object
 digests and a compact directory in memory. No scientific runtime or

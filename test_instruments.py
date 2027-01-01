@@ -19,6 +19,7 @@ from hyperobjects_sound.graph import compile_program
 import instruments
 import portable
 import server
+import stage
 from library import Library
 
 ROOT = Path(__file__).resolve().parent
@@ -199,9 +200,16 @@ class ProgramsTest(unittest.TestCase):
         guitar = reports["classical-guitar"]["positions"]
         self.assertIn("0", guitar)
         self.assertNotIn("4", guitar)
-        self.assertEqual(guitar["62"], {"reserved": {
+        self.assertEqual(set(guitar["62"]), {"reserved", "balanced"})
+        self.assertEqual(guitar["62"]["reserved"], {
             "count": 1, "bands_db": 6.307905, "level_db": 2.211398, "overlap": 0.973584,
-        }})
+        })
+        rows = instruments.checked_rows(instruments.DOCS / "bench/balance/pairs.csv",
+                                        instruments.playing_replay()["results_sha256"])
+        match, = (r for r in rows if r["model"] == "classical-guitar" and r["port"] == "62" and r["fit"] == "1")
+        self.assertEqual(guitar["62"]["balanced"], {
+            "count": 1, **{name: float(match[name]) for name in instruments.METRICS}
+        })
         hits = reports["marimba"]["strikes"]
         self.assertEqual((hits["early"]["pairs"], hits["full"]["pairs"]), (12, 3))
         self.assertEqual(hits["early"]["bands_db"]["improved"], 0)
@@ -253,6 +261,71 @@ class ProgramsTest(unittest.TestCase):
         row = instruments.descriptor(study, program, raw, graph)
         self.assertEqual(instruments.contact_totals(row["evidence"], "reserved"), 8)
         self.assertTrue(row["validation"]["replay"])
+
+    def test_gesture_replay_tracks_the_exact_program_and_contact(self):
+        replay = instruments.playing_replay()
+        reports, signatures = instruments.position_evidence()
+        self.assertEqual(replay["top_50"]["pairs"], 478)
+        self.assertEqual(replay["all"]["pairs"], 547)
+        self.assertGreater(replay["top_50_active"]["pairs"], 0)
+        for slug, stats in replay["models"].items():
+            with self.subTest(model=slug):
+                self.assertEqual(replay["programs"][slug], signatures[slug])
+                report = reports[slug]
+                expected = stats["pairs"] if stats["tags"] else 0
+                self.assertEqual(instruments.contact_totals(report, "balanced"), expected)
+                for position in report["positions"].values():
+                    if "balanced" in position:
+                        self.assertEqual(position["balanced"]["count"], position["reserved"]["count"])
+                if not expected:
+                    continue
+                row = {"slug": slug, "source": signatures[slug]["graph_sha256"],
+                       "sha256": signatures[slug]["program_sha256"], "validation": {"pairs": expected}}
+                instruments.attach_evidence(row)
+                self.assertEqual(row["balance"], stats)
+                self.assertTrue(row["validation"]["replay"])
+                stale = {k: row[k] for k in ("slug", "source", "sha256")}
+                instruments.attach_evidence(stale)
+                self.assertNotIn("balance", stale)
+                for path in [stale["evidence"], *stale["evidence"].get("signals", {}).values(),
+                             *stale["evidence"].get("techniques", {}).values()]:
+                    self.assertEqual(instruments.contact_totals(path, "balanced"), 0)
+                    self.assertEqual(instruments.contact_totals(path, "reserved"), 0)
+                self.assertEqual(instruments.contact_totals(report, "balanced"), expected)
+
+    def test_reserved_scores_do_not_mix_the_articulations_of_one_note(self):
+        reports, _ = instruments.position_evidence()
+        viola = reports["viola"]
+        self.assertEqual(viola["positions"]["4"]["reserved"]["count"], 4)
+        pluck = viola["techniques"]["pizzicato"]["positions"]["4"]
+        self.assertEqual(pluck["reserved"]["count"], 1)
+        self.assertEqual(pluck["reserved"]["bands_db"], 8.750438)
+        self.assertEqual(pluck["balanced"]["count"], 1)
+        self.assertEqual(pluck["balanced"]["bands_db"], 8.643083)
+        trumpet = reports["trumpet"]["techniques"]
+        self.assertNotIn("reserved", trumpet["main"]["positions"].get("6", {}))
+        self.assertEqual(trumpet["mute"]["positions"]["6"]["reserved"]["count"], 4)
+
+    def test_changed_gesture_keeps_only_the_reference_study(self):
+        reads = (instruments.playing_replay, instruments.position_evidence)
+        try:
+            with TemporaryDirectory() as tmp:
+                changed = Path(tmp) / "profiles.mjs"
+                changed.write_text("export const profiles = {};")
+                with patch.dict(instruments.PLAYER, {"/instruments/playing/profiles.mjs": changed}):
+                    for read in reads:
+                        read.cache_clear()
+                    self.assertIsNone(instruments.playing_replay())
+                    output = Path(tmp) / "release"
+                    with self.assertRaisesRegex(ValueError, "calibration replay"):
+                        stage.check(output)
+                    self.assertFalse(output.exists())
+                    reports, _ = instruments.position_evidence()
+                    self.assertEqual(sum(instruments.contact_totals(r, "balanced") for r in reports.values()), 0)
+                    self.assertEqual(sum(instruments.contact_totals(r, "reserved") for r in reports.values()), 547)
+        finally:
+            for read in reads:
+                read.cache_clear()
 
     def test_evidence_requires_exact_files_and_valid_positions(self):
         with TemporaryDirectory() as tmp:

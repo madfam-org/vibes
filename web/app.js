@@ -21,10 +21,12 @@ const instrumentUrl = (slug,view) => '/api/v1/instruments?slug='+encodeURICompon
 const Physical = createPhysicalLab({
   index:() => get('/api/v1/instruments'),
   async runtime() {
-    const [voice,motion] = await Promise.all([
-      import('/instruments/player/perform.mjs'),import('/instruments/player/motion.mjs')
+    const [voice,motion,stroke,{prepareGesture},{frequency}] = await Promise.all([
+      import('/instruments/player/perform.mjs'),import('/instruments/player/motion.mjs'),
+      import('/instruments/playing/stroke.mjs'),import('/instruments/playing/gesture.mjs'),
+      import('/instruments/player/phrasing.mjs')
     ]);
-    return {...voice,...motion};
+    return {...voice,...motion,...stroke,prepare:prepareGesture,frequency};
   },
   worker:() => new Worker('/physical-worker.mjs',{type:'module'}),
   compare:() => new Worker('/take-worker.js'),

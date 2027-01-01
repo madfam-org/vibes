@@ -24,6 +24,47 @@ const [program,wiring,playerCode,takeCode] = programAndWiring;
 const port = 62;
 const settings = {rate:48000, seconds:0.25, velocity:0.68, calibration:1};
 
+test('bounded drive parameters require one exact value and controls depend on the selected model', () => {
+  const scope = {};
+  vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+  for (const [key,min,max] of [['effort',1,100],['fit',0,100],['contact',2,98],['hardness',0,100]]) {
+    const from = input => scope.drivePercent(new URLSearchParams(input),key,min,max);
+    for (const v of [min,41,max]) assert.equal(from({[key]:String(v)}),v);
+    for (const v of [min-1,max+1,' 2','1.5','+3','0x05','1e1','05','']) assert.equal(from({[key]:String(v)}),null);
+    assert.equal(from(key+'=40&'+key+'=30'),null);
+  }
+  const net = program.instrument;
+  assert.equal(scope.hasContact(net,62),true);
+  assert.equal(scope.hasContact(net,-1),false);
+  assert.equal(scope.hasContact({...net,ports:[{...net.ports[0],controls:{shake:1}}]},0),false);
+  const options = n => Array.from(scope.techniques(n),([k])=>k);
+  assert.deepEqual(options(net),['main','tasto','nail','mute']);
+  assert.deepEqual(options({...net,actuator:{kind:'bow',sustain:true},family:'bowed'}),['main','pizzicato','short']);
+  const brass = {...net,actuator:{kind:'air',sustain:true},family:'brass'};
+  assert.deepEqual(options(brass),['main','short']);
+  assert.deepEqual(options({...brass,response:{gestures:[{name:'mute'}]}}),['main','short','mute']);
+  assert.equal(scope.fixedContact('nail'),88);
+  assert.equal(scope.fixedContact('tasto'),52);
+  assert.equal(scope.fixedContact('main'),null);
+});
+
+test('a saved drive distinguishes the requested position, applied point and active fit', async () => {
+  const scope = {};
+  vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+  const {prepareGesture} = await import(new URL('../playing/gesture.mjs',root));
+  const regular = prepareGesture(program,port,{...settings,contact:0.37});
+  const meta = scope.appliedDrive(regular);
+  assert.equal(meta.applied_contact,0.37);
+  assert.equal(meta.fit_tag,'main');
+  assert.ok(meta.fit_amount > 0 && meta.fit_amount <= 1);
+  assert.equal(meta.balanced,true);
+  const nail = prepareGesture(program,port,{...settings,contact:0.37,technique:'nail',calibration:0});
+  assert.deepEqual({...scope.appliedDrive(nail)},
+    {applied_contact:0.88,fit_tag:null,fit_amount:0,balanced:false});
+  const shake = {...nail,net:{...nail.net,ports:[{controls:{shake:true},sources:[0]}]},index:0};
+  assert.equal(scope.appliedDrive(shake).applied_contact,null);
+});
+
 test('an antenna path needs two distinct positions and a complete duration', () => {
   const scope = {};
   vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
@@ -172,7 +213,7 @@ function portableWorker() {
 }
 
 test('the portable worker preserves 24-bit stereo when retuned at each export rate', async () => {
-  const {prepare} = await import(root+'perform.mjs');
+  const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
   const {Renderer,wav} = await import(root+'audio.mjs');
   const render = portableWorker();
   for (const rate of [48000,96000,192000]) {
@@ -184,13 +225,14 @@ test('the portable worker preserves 24-bit stereo when retuned at each export ra
 });
 
 test('the first pressure trace and the finished stereo response share the same samples', async () => {
-  const {prepare} = await import(root+'perform.mjs');
+  const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
   const {Renderer} = await import(root+'audio.mjs');
   const {trace} = await import(root+'motion.mjs');
   const messages = [];
   // Resolve the two absolute same-origin imports against the pinned public player.
   const worker = readFileSync(join(__dirname,'web/physical-worker.mjs'),'utf8')
-    .replaceAll('/instruments/player/',root);
+    .replaceAll('/instruments/player/',root)
+    .replaceAll('/instruments/playing/',new URL('../playing/',root).href);
   // Moving the output buffers must leave the worker usable for another position.
   globalThis.self = {postMessage: (msg,transfer=[]) => messages.push(structuredClone(msg,{transfer}))};
   try {
@@ -218,6 +260,33 @@ test('the first pressure trace and the finished stereo response share the same s
   }
 });
 
+test('changing instruments keeps the previous gesture in browser history', () => {
+  for (const local of [false,true]) {
+    const drive = 'port=7&effort=37&stroke=reverse&hardness=24&contact=67';
+    const initial = local ? 'file:///Lab.html#mandolin?'+drive :
+      'https://vibes-lab.madfam.io/?family=plucked&'+drive+'#mandolin';
+    const stack = [new URL(initial)];
+    const location = {
+      get href() { return stack.at(-1).href; },
+      get hash() { return stack.at(-1).hash; },
+      set hash(next) { const path = new URL(this.href); path.hash = next; stack.push(path); },
+      get protocol() { return stack.at(-1).protocol; },
+      get search() { return stack.at(-1).search; }
+    };
+    const history = {replaceState: (_,title,path) => { stack[stack.length-1] = new URL(path); }};
+    const selection = vm.runInNewContext(readFileSync(join(__dirname,'web/physical-nodes.js'),'utf8')+'\nPhysicalSelection',
+      {location,history,URL,URLSearchParams});
+    selection.open('piano');
+    assert.equal(location.hash,'#piano');
+    assert.equal(location.search,local ? '' : '?family=plucked');
+    selection.update({port:39});
+    assert.equal(stack.length,2);
+    stack.pop();
+    assert.equal(location.href,initial);
+    assert.equal(selection.read().get('stroke'),'reverse');
+  }
+});
+
 function selectors(initial) {
   const location = new URL('https://vibes-lab.madfam.io/?port=62&node='+initial+'#classical-guitar');
   const history = {replaceState: (_,title,path) => { location.href = path.href; }};
@@ -232,7 +301,7 @@ function selectors(initial) {
 }
 
 test('tuning preserves the inspected node and separates driven, sympathetic and silent branches', async () => {
-  const {prepare} = await import(root+'perform.mjs');
+  const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
   const {ui,nodes,location} = selectors('act');
   let voice = prepare(program,port,settings);
   const follow = nodes.setup(program.instrument,wiring,() => voice.ids[0],() => voice);
@@ -285,10 +354,46 @@ test('the full envelope reports the first 90% crossing of actual 5 ms RMS', () =
 });
 
 if (process.env.VIBES_TEST_RELEASE) {
+  test('instantaneous partials follow pitch bends, hand sweeps and individual entrance times', async () => {
+    const {gunzipSync} = require('node:zlib');
+    const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
+    const {frequency} = await import(root+'phrasing.mjs');
+    const {observer} = await import(root+'motion.mjs');
+    const portable = vm.runInNewContext(playerCode+'\nsynthesis().api');
+    const {partials} = vm.runInNewContext(
+      readFileSync(join(__dirname,'web/physical-plots.js'),'utf8')+'\nPhysicalPlots');
+    for (const [slug,index,extra] of [
+      ['tabla',2,{}],
+      ['theremin',33,{sweep:{to:45,ms:180}}],
+      ['mandolin',7,{stroke:'reverse',contact:0.67}],
+    ]) {
+      const file = join(process.env.VIBES_TEST_RELEASE,'instruments',slug+'.program.json.gz');
+      const score = JSON.parse(gunzipSync(readFileSync(file)));
+      const voice = prepare(score,index,{...settings,...extra});
+      const observe = observer(voice);
+      for (const time of [0.005,0.091,0.001,0.21]) {
+        const field = observe(time);
+        const current = partials({voice,api:{frequency}},field);
+        assert.deepEqual(current,partials({voice,api:portable},field));
+        assert.equal(current.length,voice.waves.length);
+        for (const [i,p] of current.entries()) {
+          const wave = voice.waves[i];
+          const expected = field.sweep ? field.sweep.hz*wave.harmonic : frequency(wave,time,voice.c);
+          assert.equal(p.instant_hz,expected);
+          assert.equal(p.hz,field.sweep ? expected : wave.hz);
+          assert.equal(p.gain,field.levels[i]);
+          if (wave.delay > time) assert.equal(p.gain,0);
+        }
+        if (slug === 'tabla' && time === 0.005) assert.ok(current.some(p => p.instant_hz > 1.07*p.hz && p.gain));
+        if (slug === 'mandolin' && time === 0.001) assert.ok(voice.waves.some(w => w.delay > time));
+      }
+    }
+  });
+
   test('every staged program maps its graph and produces a non-silent, reversible opening', async () => {
     const {gunzipSync} = require('node:zlib');
     const {createHash} = require('node:crypto');
-    const {prepare} = await import(root+'perform.mjs');
+    const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
     const {observer} = await import(root+'motion.mjs');
     const {Renderer} = await import(root+'audio.mjs');
     const path = process.env.VIBES_TEST_RELEASE;
@@ -315,7 +420,11 @@ if (process.env.VIBES_TEST_RELEASE) {
       assert.equal(contacts.reduce((total,entry) => total+(entry[key]?.count ?? 0),0),count);
     }
     assert.equal(instruments.reduce((n,row) => n+(row.validation?.pairs || 0),0),547);
-    let positions = 0, winds = 0, notes = 0;
+    const {hasCourses} = await import(new URL('../playing/stroke.mjs',root));
+    const scope = {};
+    vm.runInNewContext(readFileSync(join(__dirname,'web/physical.js'),'utf8'),scope);
+    let positions = 0, winds = 0, notes = 0, strummed = 0;
+
     for (const row of instruments) {
       const read = type => gunzipSync(readFileSync(join(path,'instruments',row.slug+'.'+type+'.json.gz')));
       const bytes = read('program');
@@ -323,6 +432,21 @@ if (process.env.VIBES_TEST_RELEASE) {
       assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256);
       const program = JSON.parse(bytes);
       const net = program.instrument;
+      if (hasCourses(net)) {
+        const port = net.ports.findIndex(p=>p.sources.length>1);
+        assert.ok(scope.hasContact(net,port));
+        for (const stroke of ['forward','reverse']) {
+          const control = {...settings,stroke,contact:0.67,hardness:0.24,velocity:0.37};
+          const voice = prepare(program,port,control);
+          assert.equal(voice.crossings.length,net.ports[port].sources.length);
+          const expected = new Renderer(voice).read(4802);
+          const heard = portable(program,port,control).channels;
+          for (const [i,ch] of expected.entries()) {
+            assert.deepEqual(Buffer.from(heard[i].buffer,0,ch.byteLength),Buffer.from(ch.buffer),row.slug);
+          }
+        }
+        strummed++;
+      }
       const force = net.response?.gestures?.find(g => g.name === 'main')?.touch;
       assert.equal(force?.length === 2,revised.includes(row),row.slug);
       if (row.slug === 'electric-guitar') {
@@ -463,6 +587,7 @@ if (process.env.VIBES_TEST_RELEASE) {
       }
     }
     assert.equal(positions,3575);
+    assert.equal(strummed,6);
     assert.equal(winds,19);
     assert.equal(notes,110);
   });
@@ -617,7 +742,7 @@ test('opposite channels and floating-point WAVs preserve the isolated left signa
 });
 
 test('offline worker compares a 24-bit model export without changing the model channels', async () => {
-  const {prepare} = await import(root+'perform.mjs');
+  const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
   const {Renderer,wav} = await import(root+'audio.mjs');
   const plan = prepare(program,port,{...settings,seconds:1.6});
   const channels = new Renderer(plan).read(76800);

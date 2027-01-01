@@ -33,7 +33,7 @@ const PhysicalPlots = (() => {
     g.stroke();
   }
 
-  function shape(view) {
+  function shape(view,contact) {
     const {g,w,h} = plot(ui.pShape), y = h/2;
     const p = view.points, n = p.length, inset = Math.min(w*0.055,38);
     const beyond = w - inset, span = beyond - inset;
@@ -65,7 +65,38 @@ const PhysicalPlots = (() => {
     if (view.kind === 'wire') {
       for (const at of [inset,beyond]) line(g,at,y-11,at,y+11,ink,3.5);
     }
+    if (contact != null) {
+      // The applied point is fixed to the element, independent of the
+      // magnified excursion. A triangle distinguishes it from the peak.
+      const at = inset + span*contact;
+      g.save();
+      g.setLineDash([4,4]);
+      line(g,at,14,at,h-7,ink,1.5);
+      g.restore();
+      g.fillStyle = ink;
+      g.beginPath();
+      g.moveTo(at-7,3);
+      g.lineTo(at+7,3);
+      g.lineTo(at,14);
+      g.fill();
+    }
     point(g,x(largest),y-p[largest]*scale,5);
+  }
+
+  function contactPosition(voice,span) {
+    if (ui.pContactControl.hidden) return null;
+    const passive = span.kind === 'strand' || voice.net.systems[span.source].colour === 'jingle';
+    const point = span.source === voice.ids[0] || (span.kind === 'wire' && fixedContact(voice.c.technique) != null)
+      ? voice.contact : span.contact;
+    const origin = {wire:'the start of the vibrating string',head:'the centre',ray:'the centre',bar:'the left end'}[span.kind];
+    const limited = span.source === voice.ids[0] && voice.c.contact != null &&
+      Math.abs(voice.c.contact - point) > 0.00005 && fixedContact(voice.c.technique) == null;
+    const message = (limited ? 'Applied at '+Number((point*100).toFixed(2))+'%. ' : '')+
+      (passive ? 'This element responds indirectly to the strike.'
+      : origin && span.mm > 0 ? 'The triangle marks contact '+Number((point*span.mm).toFixed(2))+' mm from '+origin+'.'
+      : 'The triangle marks contact at '+Number((point*100).toFixed(2))+'% of the model profile.');
+    if (ui.pPointHelp.textContent !== message) ui.pPointHelp.textContent = message;
+    return passive ? null : point;
   }
 
   function pressure(take, frame, hz) {
@@ -164,10 +195,25 @@ const PhysicalPlots = (() => {
     ui.pTo.textContent = short(channel.length*1000/rate)+' ms';
   }
 
+  // Follow the phase derivative used by the player, including the onset
+  // bend of drum heads and the delayed entrance of individual strings.
+  function partialHz(take, field, wave) {
+    return field.sweep ? field.sweep.hz*wave.harmonic : take.api.frequency(wave,field.time,take.voice.c);
+  }
+
+  function partials(take, field) {
+    return take.voice.waves.map((wave,i) => {
+      const {hz,peak,source,role} = wave;
+      const instant_hz = partialHz(take,field,wave);
+      // Keep the original response format for static and swept pitches.
+      return {hz:field.sweep ? instant_hz : hz,instant_hz,peak,source,role,gain:field.levels[i]};
+    });
+  }
+
   function levels(take, field) {
     const {g,w,h} = plot(ui.pBands);
-    const waves = field.sweep ? take.voice.waves.map(w => ({hz:field.sweep.hz*w.harmonic})) : take.voice.waves;
-    const lo = Math.min(20,...waves.map(m => m.hz)), hi = Math.max(20000,...waves.map(m => m.hz));
+    const waves = take.voice.waves.map(w => partialHz(take,field,w));
+    const lo = Math.min(20,...waves), hi = Math.max(20000,...waves);
     const x = hz => 3+(w-6)*Math.log(hz/lo)/Math.log(hi/lo);
     let strong = -1, loudest = 0;
     for (const hz of [100,1000,10000]) line(g,x(hz),0,x(hz),h,'#d7cfd9');
@@ -176,9 +222,9 @@ const PhysicalPlots = (() => {
       const level = Math.abs(field.levels[i]);
       if (level > loudest) {loudest = level; strong = i;}
       const size = (h-8)*Math.max(0,Math.min(1,1+20*Math.log10(level/take.top)/76));
-      if (size) line(g,x(waves[i].hz),h,x(waves[i].hz),h-size,green,width);
+      if (size) line(g,x(waves[i]),h,x(waves[i]),h-size,green,width);
     }
-    ui.pStrongest.textContent = strong >= 0 ? short(waves[strong].hz)+' Hz peak' : 'No partials';
+    ui.pStrongest.textContent = strong >= 0 ? short(waves[strong])+' Hz peak' : 'No partials';
     ui.pLow.textContent = short(lo)+' Hz';
     ui.pHigh.textContent = short(hi/1000)+' kHz';
     ui.pWaves.textContent = waves.length+' partials';
@@ -274,7 +320,7 @@ const PhysicalPlots = (() => {
       });
       if (ui.pValues.open) PhysicalNodes.measurements(take,index,field);
     }
-    shape(span);
+    shape(span,contactPosition(take.voice,span));
     if (take.showEnvelope) levelCurve(take,frame);
     else pressure(take, frame, drive);
     if (take.spectrum) spectrum(take,frame,drive);
@@ -377,5 +423,5 @@ const PhysicalPlots = (() => {
     g.setLineDash([]);
   }
 
-  return {draw, connections, envelope, comparison};
+  return {draw, connections, envelope, comparison, partials};
 })();
