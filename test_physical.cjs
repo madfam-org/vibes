@@ -282,10 +282,23 @@ test('catalogue restores a changed query on popstate and opens each model only o
   events.popstate();
   flush();
   events.hashchange();
+  // Jump past an intervening entry to a different note on the same model.
+  location.search='?port=15&effort=36';
+  events.popstate();
+  flush();
+  // Moving a slider changes the current URL without firing either event.
+  // The next destination can equal the URL at the last open.
+  const earlierPiano = location.href;
+  location.search='?port=15&effort=73';
+  assert.notEqual(location.href,earlierPiano);
+  location.href=earlierPiano;
+  events.popstate();
+  flush();
   location.hash='';
   events.hashchange();
   assert.deepEqual(visits,['?port=7&stroke=reverse#mandolin','#piano',
-    '?port=7&stroke=reverse#mandolin','?port=22&effort=44#piano','?port=22&effort=44']);
+    '?port=7&stroke=reverse#mandolin','?port=22&effort=44#piano',
+    '?port=15&effort=36#piano','?port=15&effort=36#piano','?port=15&effort=36']);
 });
 
 test('changing instruments keeps the previous gesture in browser history', () => {

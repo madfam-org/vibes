@@ -235,7 +235,13 @@ function followViews(show) {
     show();
   }
   window.addEventListener('hashchange',visit);
-  window.addEventListener('popstate',() => setTimeout(visit,0));
+  window.addEventListener('popstate',() => {
+    // A history jump can revisit this same model at another position.
+    // In-place edits replace the query, so even the last opened URL can
+    // be stale. Deduplicate events only within the new navigation.
+    shown = undefined;
+    setTimeout(visit,0);
+  });
   visit();
 }
 
