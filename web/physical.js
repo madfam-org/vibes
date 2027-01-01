@@ -882,7 +882,7 @@ function createPhysicalLab(source) {
     window.addEventListener('pagehide',halt);
   }
 
-  async function open(compact,saved) {
+  async function open(compact,saved,embedded = saved) {
     const loadRequest = new AbortController(), signal = loadRequest.signal;
     session = {load:loadRequest};
     previewSolver.warm();
@@ -900,7 +900,7 @@ function createPhysicalLab(source) {
     }
     session.links = links;
     const root = index.upstream+'/tree/'+index.revision;
-    const follow = PhysicalNodes.setup(net,wiring,() => take?.voice.ids[ui.pElement.selectedIndex] ?? net.ports[row.start].sources[0],() => take?.voice);
+    const follow = PhysicalNodes.setup(net,wiring,() => take?.voice.ids[ui.pElement.selectedIndex] ?? net.ports[row.start].sources[0],() => take?.voice,embedded?.node);
     Object.assign(session,{...model,compact,api,follow});
     const params = PhysicalSelection.read();
     const unique = key => params.getAll(key).length === 1 ? params.get(key) : null;
@@ -932,12 +932,14 @@ function createPhysicalLab(source) {
     ui.pSweepControl.hidden = row.slug !== 'theremin' || net.ports.length !== 61 ||
       !net.ports.every(p => net.systems[p.sources[0]]?.law === 'heterodyne' && p.controls.distance_mm > 0);
     ui.pPositionLabel.textContent = ui.pSweepControl.hidden ? 'Playing position' : 'Start position';
-    session.savedSweep = !ui.pSweepControl.hidden && !!saved?.sweep;
-    session.savedShift = !!saved?.cents;
-    session.savedAir = !!saved?.airRiseMs;
-    session.savedFit = saved?.calibration != null && saved.calibration !== 100;
-    session.savedContact = saved?.contact != null;
-    session.savedHardness = saved?.hardness != null;
+    // Only apply the saved point at its own position. At other positions
+    // keep explicit resets so revisiting that point will not undo them.
+    session.savedSweep = !ui.pSweepControl.hidden && !!embedded?.sweep;
+    session.savedShift = !!embedded?.cents;
+    session.savedAir = !!embedded?.airRiseMs;
+    session.savedFit = embedded?.calibration != null && embedded.calibration !== 100;
+    session.savedContact = embedded?.contact != null;
+    session.savedHardness = embedded?.hardness != null;
     ui.pHardControl.hidden = net.family === 'electronic';
     const hardness = drivePercent(params,'hardness',0,100);
     const cents = pitchShift(params);
@@ -957,7 +959,7 @@ function createPhysicalLab(source) {
     ui.pMixControl.hidden = row.slug !== 'synthesizer';
     ui.pRankControl.hidden = row.slug !== 'reed-organ' ||
       !net.systems.some(s => s.colour === 'low' && s.law === 'free-reed');
-    session.savedSingle = !ui.pRankControl.hidden && saved?.register === 'main';
+    session.savedSingle = !ui.pRankControl.hidden && embedded?.register === 'main';
     const rank = unique('register');
     if (!ui.pRankControl.hidden && (rank === 'main' || rank === 'both')) saved = {...saved,register:rank};
     session.choices = techniques(net);
@@ -965,10 +967,10 @@ function createPhysicalLab(source) {
     ui.pPathLabel.textContent = row.slug === 'electric-guitar' ? 'Pluck and signal' : 'Technique';
     const hasClean = session.choices.some(([value]) => value === 'clean');
     if (!hasClean) delete saved.signal;
-    session.savedClean = saved.signal === 'clean';
-    session.savedTechnique = !!saved.technique;
+    session.savedClean = hasClean && embedded?.signal === 'clean';
+    session.savedTechnique = !!embedded?.technique;
     ui.pCourse.hidden = !api.hasCourses(net);
-    session.savedStroke = !!saved.stroke;
+    session.savedStroke = !!embedded?.stroke;
     const stroke = unique('stroke');
     if (['together','forward','reverse'].includes(stroke)) saved.stroke = stroke;
     const mix = drivePercent(params,'mix',0,100);

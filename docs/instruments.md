@@ -403,6 +403,11 @@ All designs remain unmeasured against their own physical specimens.
 
 ## Reuse a study
 
+The player and the links to Studio and Nuit follow each change. When you
+move through positions quickly, pause briefly before copying the address.
+Switching instruments keeps the last position and gesture available with
+the browser’s Back button.
+
 Open **Save this study** to choose what to keep.
 
 - **Save offline lab** makes an HTML file with the model, its graph and all
@@ -411,6 +416,9 @@ Open **Save this study** to choose what to keep.
   node and export rate.
   Open the file in a current browser with JavaScript and gzip decompression
   enabled. Use **Play model** to listen. No recording or local server is needed.
+  Resetting the gesture or choosing **Find vibrating element** overrides the
+  saved settings in the current address. Reloading that address keeps those
+  choices. Opening the original file again starts with the saved gesture.
 
 - **Node graph** carries the published bytes, including the MIT notice.
 - **Compiled program** contains the entire network. Its SHA-256 is over the

@@ -328,6 +328,87 @@ test('changing instruments keeps the previous gesture in browser history', () =>
   }
 });
 
+function addresses(local) {
+  const frame = url => ({url,state:null});
+  const stack = [frame(new URL(local ? 'file:///Lab.html#theremin?port=33' :
+    'https://vibes-lab.madfam.io/?family=instruments&port=33#theremin'))];
+  let index = 0, writes = 0, refuse = false;
+  const location = {
+    get href() {return stack[index].url.href;},
+    get hash() {return stack[index].url.hash;},
+    get search() {return stack[index].url.search;},
+    get protocol() {return stack[index].url.protocol;},
+    set hash(value) {
+      const url = new URL(this.href);
+      url.hash = value;
+      stack.splice(++index,stack.length,frame(url));
+    }
+  };
+  const history = {
+    get state() {return stack[index].state;},
+    replaceState(state,title,path) {
+      if (refuse) throw Object.assign(Error('History busy'),{name:'SecurityError'});
+      stack[index] = {url:new URL(path),state};
+      writes++;
+    }
+  };
+  const timers = new Set(), events = {};
+  const selection = vm.runInNewContext(readFileSync(join(__dirname,'web/physical-nodes.js'),'utf8')+'\nPhysicalSelection',{
+    location,history,URL,URLSearchParams,
+    addEventListener(type,fn) {events[type]=fn;},
+    setTimeout(fn) {timers.add(fn);return fn;},
+    clearTimeout(fn) {timers.delete(fn);}
+  });
+  return {selection,stack, count:() => writes, deny:value => {refuse=value;},
+    go(n) {index+=n;events.popstate();},
+    settle() {for (const fn of [...timers]) {timers.delete(fn);fn();}}};
+}
+
+test('rapid edits combine the latest drive, node and port without crossing history entries', () => {
+  for (const local of [false,true]) {
+    const {selection,stack,count,go,settle} = addresses(local);
+    for (let i=0;i<160;i++) {
+      selection.update({port:i%61});
+      selection.update({node:i%2 ? 'act' : 'input',effort:i%99+1});
+      const query = selection.read();
+      assert.equal(query.get('port'),String(i%61));
+      assert.equal(query.get('effort'),String(i%99+1));
+      assert.equal(query.get('node'),i%2 ? 'act' : 'input');
+    }
+    assert.ok(count() < 50);
+    assert.equal(stack.length,1);
+    selection.open('trumpet');
+    assert.equal(selection.read().has('effort'),false);
+    selection.update({port:4});
+    go(-1);
+    assert.equal(selection.read().get('port'),'37');
+    assert.equal(selection.read().get('node'),'act');
+    selection.update({port:19,node:null});
+    go(1);
+    settle();
+    assert.equal(selection.read().get('port'),'4');
+    go(-1);
+    assert.match(stack[0].url.href,/port=19/);
+    assert.equal(selection.read().has('node'),false);
+    if (!local) assert.equal(selection.read().get('family'),'instruments');
+    assert.equal(stack.length,2);
+  }
+});
+
+test('a browser refusing a history write cannot discard the requested note', () => {
+  const {selection,deny,settle,stack} = addresses(false);
+  selection.update({port:4});
+  deny(true);
+  selection.update({port:17});
+  selection.update({node:'act',effort:41});
+  assert.equal(selection.read().get('port'),'17');
+  assert.equal(stack[0].url.searchParams.get('port'),'4');
+  deny(false);
+  settle();
+  const query = stack[0].url.searchParams;
+  assert.deepEqual([query.get('port'),query.get('node'),query.get('effort')],['17','act','41']);
+});
+
 function selectors(initial) {
   const location = new URL('https://vibes-lab.madfam.io/?port=62&node='+initial+'#classical-guitar');
   const history = {replaceState: (_,title,path) => { location.href = path.href; }};
@@ -369,6 +450,44 @@ test('tuning preserves the inspected node and separates driven, sympathetic and 
   }
   follow({type:'click'});
   assert.equal(ui.pNode.value,wiring.elements[voice.ids[0]]);
+});
+
+test('following the vibrating element overrides a node embedded in an offline lab', async () => {
+  const {prepareGesture:prepare} = await import(new URL('../playing/gesture.mjs',root));
+  const {ui,nodes,location} = selectors('act');
+  const voice = prepare(program,port,settings);
+  const follow = nodes.setup(program.instrument,wiring,() => voice.ids[0],() => voice,'act');
+  follow();
+  assert.equal(ui.pNode.value,'act');
+  follow();
+  assert.equal(ui.pNode.value,wiring.elements[voice.ids[0]]);
+  assert.equal(location.searchParams.get('node'),'');
+});
+
+test('an offline file keeps its original defaults for resets at a different position', async () => {
+  const point = {port:7,node:'act',stroke:'reverse',contact:67};
+  const instruments = ['mandolin','trumpet'].map(slug => ({slug,name:{en:slug}}));
+  const ui = {catalogue:{textContent:JSON.stringify({instruments})},point:{textContent:JSON.stringify(point)},
+    title:{focus(){}},fallback:{},tagline:{},recover:{}};
+  const location = new URL('file:///Lab.html#mandolin?port=8&stroke=together&contact=default');
+  const history = {replaceState: (_,title,url) => {location.href=url.href;}};
+  const events = {}, visits = [];
+  const lab = {bind(){},close(){},open(row,saved,embedded) {visits.push([row.slug,saved,embedded]);}};
+  const scope = {ui,location,history,URL,URLSearchParams,Blob,synthesis(){},
+    createPhysicalLab:()=>lab,stopPreview(){},status(){},document:{},
+    window:{scrollTo(){},addEventListener(name,fn){events[name]=fn;}}};
+  for (const file of ['physical-nodes','portable']) {
+    vm.runInNewContext(readFileSync(join(__dirname,'web/'+file+'.js'),'utf8'),scope);
+  }
+  await new Promise(resolve=>setImmediate(resolve));
+  location.hash = '#mandolin?port=7&node=&stroke=together&contact=default';
+  await events.hashchange();
+  assert.equal(location.hash,'#mandolin?port=7&node=&stroke=together&contact=default');
+  location.hash = '#trumpet';
+  await events.hashchange();
+  assert.deepEqual(structuredClone(visits),[
+    ['mandolin',null,point],['mandolin',point,point],['trumpet',null,null]
+  ]);
 });
 
 test('the full envelope reports the first 90% crossing of actual 5 ms RMS', () => {

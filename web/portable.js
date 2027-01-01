@@ -75,9 +75,10 @@ async function browse() {
     status('Opening the model…');
     const row = instruments.find(r => r.slug === PhysicalSelection.slug()) || first;
     const current = PhysicalSelection.read();
-    const saved = row === first && (!current.has('port') || current.get('port') === String(point.port))
-      ? point : null;
-    if (PhysicalSelection.slug() !== row.slug) history.replaceState(null,'','#'+row.slug);
+    const embedded = row === first ? point : null;
+    const saved = embedded && (!current.has('port') || current.get('port') === String(embedded.port))
+      ? embedded : null;
+    if (PhysicalSelection.slug() !== row.slug) PhysicalSelection.replace(new URL('#'+row.slug,location.href),true);
     if (saved && Number.isInteger(saved.port)) {
       PhysicalSelection.update({port:saved.port,node:current.get('node') ?? saved.node});
     }
@@ -87,7 +88,7 @@ async function browse() {
     window.scrollTo(0,0);
     ui.title.focus({preventScroll:true});
     try {
-      await Physical.open(row,saved);
+      await Physical.open(row,saved,embedded);
       ui.recover.hidden = true;
     } catch (error) {
       if (ticket !== navigation) return;

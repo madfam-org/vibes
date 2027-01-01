@@ -98,7 +98,7 @@ function showResults() {
   if (ui.sort.value !== 'browse') params.set('sort',ui.sort.value);
   if (ui.origin.value !== 'all') params.set('source',ui.origin.value);
   const query = params.size ? '?' + params : '';
-  history.replaceState(null,'',location.pathname + query);
+  PhysicalSelection.replace(new URL(location.pathname + query,location.href),Boolean(location.hash));
   ui.browse.href = location.pathname + query;
   ui.browse.textContent = family === 'all' ? 'Browse sounds' : 'Back to '+families[family].toLowerCase();
   const words = fold(ui.search.value.trim()).split(/\s+/);
@@ -217,7 +217,7 @@ async function openView() {
       if (request === navigation) status(error.message + ' Return to the list to try again.');
     }
   } else {
-    if (driveFields.some(key => new URLSearchParams(location.search).has(key))) history.replaceState(null,'',ui.browse.href);
+    if (driveFields.some(key => new URLSearchParams(location.search).has(key))) PhysicalSelection.replace(new URL(ui.browse.href),true);
     if (!ui.results.childElementCount) showResults();
     if (previous && lastLink?.isConnected) lastLink.focus();
     previous = null;
@@ -276,6 +276,7 @@ function collection() {
     ui.results.children[start]?.querySelector('.study').focus();
   };
   ui.search.oninput = showResults;
+  ui.results.addEventListener('click',PhysicalSelection.flush);
   ui.clear.onclick = () => {family = 'all'; ui.search.value = ''; ui.origin.value = 'all'; showResults(); ui.search.focus();};
   ui.listen.onclick = () => preview(ui.listen,source,data);
   ui.original.onclick = () => preview(ui.original,source,null,'original');
@@ -302,6 +303,7 @@ function collection() {
   ui.browse.onclick = event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    PhysicalSelection.flush();
     location.hash = '';
   };
   window.addEventListener('pagehide',stopPreview);
@@ -312,7 +314,7 @@ function collection() {
     const next = new URL(location.href);
     restoreDrive(params,next.searchParams);
     next.hash = hash;
-    history.replaceState(null,'',next);
+    PhysicalSelection.replace(next,true);
   }
   followViews(openView);
 }

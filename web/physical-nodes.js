@@ -4,8 +4,59 @@
 const PhysicalSelection = (() => {
   const local = () => location.protocol === 'file:';
   const slug = () => location.hash.slice(1).split('?')[0];
-  const read = () => new URLSearchParams(local() ? location.hash.split('?')[1] : location.search);
-  function update(fields) {
+  // WebKit limits history changes, even when they replace the same entry.
+  // Keep ordinary edits synchronous. During a burst, merge the latest
+  // position, node and drive in memory until the player pauses.
+  const writes = [], pending = new Map();
+  let serial = Date.now();
+  const entry = () => history.state?.vibesEntry;
+  function draft() {
+    const item = pending.get(entry());
+    return item?.from === location.href ? item : null;
+  }
+  function read() {
+    const url = draft()?.url ?? location;
+    return new URLSearchParams(local() ? url.hash.split('?')[1] : url.search);
+  }
+  function later(item,ms) {
+    item.timer = setTimeout(() => {if (item === draft()) flush();},ms);
+  }
+  function flush() {
+    const item = draft();
+    if (!item) return;
+    const key = entry();
+    if (item.timer != null) clearTimeout(item.timer);
+    try {
+      history.replaceState({...history.state,vibesEntry:key ?? ++serial},'',item.url);
+      pending.delete(key);
+      writes.push(Date.now());
+    } catch (error) {
+      if (error.name !== 'SecurityError') throw error;
+      // The address can wait. A refused write must not leave the new
+      // position playing the old voice or showing the wrong graph.
+      if (item.retries++ < 2) later(item,5500);
+    }
+  }
+  function replace(url, immediate = false) {
+    const key = entry(), old = draft();
+    if (url.href === (old?.url.href ?? location.href)) return;
+    if (old?.timer != null) clearTimeout(old.timer);
+    if (url.href === location.href) {
+      pending.delete(key);
+      return;
+    }
+    const item = {from:location.href,url,retries:0};
+    pending.set(key,item);
+    // Keep a separate draft for each history entry, even when a user
+    // visits the same instrument twice at the same position.
+    const cutoff = Date.now()-10000;
+    while (writes.length && writes[0] <= cutoff) writes.shift();
+    if (immediate || key == null || writes.length < 24) flush();
+    else later(item,350);
+  }
+  globalThis.addEventListener?.('popstate',flush);
+  globalThis.addEventListener?.('pagehide',flush);
+  function update(fields, immediate = false) {
     const query = read();
     for (const [key,value] of Object.entries(fields)) {
       if (value == null) query.delete(key);
@@ -14,16 +65,17 @@ const PhysicalSelection = (() => {
     const path = new URL(location.href);
     if (local()) path.hash = slug()+(query.size ? '?'+query : '');
     else path.search = query;
-    if (path.href !== location.href) history.replaceState(null,'',path);
+    replace(path,immediate);
   }
   function open(next) {
     if (slug() === next) return;
+    flush();
     // Create the new history entry before dropping the previous model's
     // controls. The queued hashchange reads the cleaned destination.
     location.hash = next;
-    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,hardness:null,mix:null,register:null,to:null,sweep:null,shift:null,fit:null,contact:null,technique:null,stroke:null});
+    if (!local()) update({port:null,node:null,air:null,signal:null,effort:null,hardness:null,mix:null,register:null,to:null,sweep:null,shift:null,fit:null,contact:null,technique:null,stroke:null},true);
   }
-  return {slug, read, update, open};
+  return {slug, read, update, open, replace, flush};
 })();
 
 // Keep every socket addressable, including intermediate parallel junctions.
@@ -70,7 +122,7 @@ const PhysicalNodes = (() => {
     }
   }
 
-  function setup(net, links, selected, getVoice) {
+  function setup(net, links, selected, getVoice, savedNode) {
     let initial = PhysicalSelection.read().get('node');
     const nodes = new Map(links.nodes.map(n => [n.id,n]));
     const outputs = new Map(links.nodes.map(n => [n.id,[]]));
@@ -85,7 +137,10 @@ const PhysicalNodes = (() => {
       const node = nodes.get(id);
       ui.pNode.value = id;
       ui.pMeaning.textContent = describe(net,node,links.elements.indexOf(id),getVoice());
-      PhysicalSelection.update({node:id === links.elements[selected()] ? null : id});
+      // An empty node explicitly follows the sounding element, overriding
+      // the fixed node embedded in a single-instrument offline file.
+      const followNode = savedNode ? '' : null;
+      PhysicalSelection.update({node:id === links.elements[selected()] ? followNode : id});
       function socket(n, text, here) {
         const el = element(here ? 'div' : 'button','socket',label(n));
         el.append(element('span','',text));
